@@ -189,7 +189,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(MarshRules.normalizeDomains(['Example.COM.'])[0] === 'example.com', 'Browser extension normalizes valid trailing-dot domains like the desktop verifier');
   ok(MarshRules.normalizeThumbprints(['aa '.repeat(20)])[0] === 'AA'.repeat(20), 'Browser extension normalizes certificate thumbprints consistently');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
-  ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
+  ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'redirect' && rule.action.redirect.extensionPath === '/blocked.html'), 'Browser extension redirects signed blocked domains to the Marsh warning page');
   ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
     rule.condition.resourceTypes.includes('main_frame') &&
     rule.condition.resourceTypes.includes('sub_frame') &&
