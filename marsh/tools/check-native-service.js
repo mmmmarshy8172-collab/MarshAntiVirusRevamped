@@ -52,6 +52,9 @@ if (!uninstall.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resourc
 }
 const installScript = fs.readFileSync(path.join(root, 'native-service/install-service.ps1'), 'utf8');
 if (!installScript.includes('EXPECTED_SOURCE') || !installScript.includes('ProgramW6432') || !installScript.includes('NT AUTHORITY\\LocalService') || !installScript.includes('--status') || !installScript.includes("$status.version -ne '0.5.10'") || !installScript.includes("'binPath='") || !installScript.includes("'obj='") || !installScript.includes("'start='")) { console.error('Automatic service installer must verify protected Program Files binaries and an authenticated 0.5.10 service handshake.'); process.exit(1); }
+if (!installScript.includes("'sdset', $serviceName, $serviceSddl") || !installScript.includes("(A;;CCLCRC;;;AU)")) { console.error('Service installer must restrict standard users to read-only SCM access.'); process.exit(1); }
+const nativeSmoke = fs.readFileSync(path.join(root, 'native-service/test-native-service.ps1'), 'utf8');
+if (!nativeSmoke.includes('CommonSecurityDescriptor') || !nativeSmoke.includes('forbiddenControlMask') || !nativeSmoke.includes('SERVICE_QUERY_STATUS')) { console.error('Native service smoke test must verify read-only standard-user service permissions.'); process.exit(1); }
 const nsisInclude = fs.readFileSync(path.join(root, 'build/installer.nsh'), 'utf8');
 if (!nsisInclude.includes('customInstall') || !nsisInclude.includes('install-service.ps1') || !nsisInclude.includes('ExecWait')) { console.error('NSIS setup must invoke the automatic native service installer.'); process.exit(1); }
 if (!removeScript.includes('MarshProtectionService') || !removeScript.includes('Remove-Item') || !removeScript.toLowerCase().includes('expectedsource') || !removeScript.includes('Administrator') || !nsisInclude.includes('customUnInstall') || !nsisInclude.includes('isUpdated') || !nsisInclude.includes('remove-service.ps1')) {
