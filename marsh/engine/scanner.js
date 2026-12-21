@@ -253,7 +253,10 @@ async function inspect(file, opt = {}) {
   // for malware signatures. Exact malware and EICAR detections take priority.
   if (result.sha256 && defs.isAllowlistedHash(result.sha256) && !result.signatureMatch && !result.testSample) {
     result.allowlisted = true;
-    return null;
+    // A driver audit deliberately continues into content inspection even for
+    // allowlisted hashes. An allowlist entry is provenance, not an exemption
+    // from inspecting a kernel image.
+    if (!opt.deepAudit) return null;
   }
 
   if (heur && likelyPE && body.length) {
@@ -293,13 +296,23 @@ async function inspect(file, opt = {}) {
   // A valid Authenticode signature is not inherently a clean verdict. Only
   // publisher thumbprints pinned by the signed bundle may suppress heuristics,
   // and even those pins never override an exact malware hash match.
-  if (!result.signatureMatch && !result.testSample && result.score >= 40 && defs.getStatus().trustedPublishers > 0 && ['.exe', '.dll', '.sys', '.scr', '.cpl', '.com'].includes(ext)) {
-    result.authenticode = await Authenticode.verify(file, { isTrustedPublisher: defs.isTrustedPublisher });
+  const shouldVerifySignature = opt.deepAudit ||
+    (!result.signatureMatch && !result.testSample && result.score >= 40 && defs.getStatus().trustedPublishers > 0);
+  if (shouldVerifySignature && ['.exe', '.dll', '.sys', '.scr', '.cpl', '.com'].includes(ext)) {
+    result.authenticode = await Authenticode.verify(file, {
+      isTrustedPublisher: defs.isTrustedPublisher,
+      catalogAware: !!opt.deepAudit
+    });
     if (result.authenticode.trusted) {
       result.trustedPublisherMatch = true;
-      result.score = 0;
-      result.reasons = [];
-      return null;
+      // In normal file scanning a signed publisher pin can suppress a
+      // heuristic-only finding. Deep driver audits never suppress inspection:
+      // the signed driver is still hashed, parsed and checked for indicators.
+      if (!opt.deepAudit) {
+        result.score = 0;
+        result.reasons = [];
+        return null;
+      }
     }
   }
 
@@ -347,7 +360,7 @@ else if (
 else if (result.score >= 40) result.verdict = 'suspicious';
 else result.verdict = 'clean';
 
-return result.score >= 40 ? result : null;
+return opt.returnAssessment || result.score >= 40 ? result : null;
 }
 
 // Inspect an entry directly from a bounded ZIP decompression buffer.
