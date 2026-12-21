@@ -18,7 +18,7 @@ Marsh Web Protection is the Chrome/Edge Manifest V3 browser extension bundled wi
 - Ed25519 signature verification, pinned key ID validation, validity-window checks, sequence anti-rollback, and same-sequence content consistency checks are enforced before changing rules.
 - The extension installs up to **5,000** domain rules. Each rule covers top-level navigation, subframes, and supported request types. Larger signed domain lists are rejected instead of being silently truncated.
 - Domain names are normalized (including trailing dots) before rule creation. Certificate thumbprints are normalized before canonical signature verification.
-- The extension redirects visits to domains in the signed bundle to a packaged Marsh-branded **Website blocked** warning page. It does not inspect page text, identify every phishing page, scan downloads, or replace Microsoft Defender.
+- The extension redirects visits to domains in the signed bundle to a packaged Marsh-branded **Website blocked** warning page. It does not inspect page text, identify every phishing page, scan downloads, or replace Microsoft Defender. The blocked page can request an optional Groq-powered hostname-only explanation through the Marsh Cloudflare Worker. The AI receives only the hostname (not page contents, URL paths, query strings, or credentials); its result is advisory and never changes a signed block. Configure `GROQ_API_KEY` as a Cloudflare Worker secret and an `AI_RATE_LIMITER` rate-limiting binding before enabling the endpoint. Never commit the Groq key to GitHub or package it in the extension.
 
 ## Permissions
 
