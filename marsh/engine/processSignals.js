@@ -18,14 +18,32 @@ function analyze(rows) {
     const name = base(item.name || item.file);
     const command = String(item.commandLine || '').slice(0, 5000);
     if (!command) continue;
-    const parent = byPid.get(Number(item.parentPid));
+    const ancestors = [];
+    const seenPids = new Set();
+    const ownPid = Number(item.pid);
+    if (Number.isSafeInteger(ownPid) && ownPid > 0) seenPids.add(ownPid);
+    let parentPid = Number(item.parentPid);
+    // Follow a short, bounded ancestry chain. Process snapshots can contain
+    // stale/reused PIDs or malformed links, so stop on missing nodes and cycles.
+    for (let depth = 0; depth < 8; depth++) {
+      if (!Number.isSafeInteger(parentPid) || parentPid <= 0 || seenPids.has(parentPid)) break;
+      seenPids.add(parentPid);
+      const ancestor = byPid.get(parentPid);
+      if (!ancestor) break;
+      ancestors.push(ancestor);
+      parentPid = Number(ancestor.parentPid);
+    }
+    const parent = ancestors[0];
     const parentName = base(parent && (parent.name || parent.file));
+    const launcherName = ancestors.map(row => base(row && (row.name || row.file)))
+      .find(value => OFFICE.has(value) || BROWSERS.has(value) || EMAIL.has(value)) || parentName;
+    const hasTrustedAppAncestor = OFFICE.has(launcherName) || BROWSERS.has(launcherName) || EMAIL.has(launcherName);
     const normalized = command.toLowerCase();
     const hasEncodedPowerShell = /(?:^|\s)-(?:e|en|enc|enco|encodedcommand)(?:\s|:)/i.test(command) && /[a-z0-9+/=]{40,}/i.test(command);
     let reason = '';
     if (name === 'powershell.exe' || name === 'pwsh.exe') {
-      if (hasEncodedPowerShell && (OFFICE.has(parentName) || BROWSERS.has(parentName) || EMAIL.has(parentName))) {
-        reason = 'Encoded PowerShell was started by an Office, browser, or email application';
+      if (hasEncodedPowerShell && hasTrustedAppAncestor) {
+        reason = 'Encoded PowerShell was started within an Office, browser, or email application process chain';
       } else if (/(?:^|\s)-windowstyle\s+hidden/i.test(command) && /(?:^|\s)-(?:enc|encodedcommand)\s/i.test(command) && /(?:downloadstring|invoke-expression|\biex\b)/i.test(command)) {
         reason = 'Hidden PowerShell combines encoded execution with download-and-execute indicators';
       }
@@ -35,8 +53,8 @@ function analyze(rows) {
       reason = 'Regsvr32 was launched to load a remote scriptlet';
     } else if (name === 'rundll32.exe' && /(?:javascript:|vbscript:|url\.dll,FileProtocolHandler\s+https?:)/i.test(command)) {
       reason = 'Rundll32 was launched with a script protocol or remote URL handler';
-    } else if ((name === 'wscript.exe' || name === 'cscript.exe') && (OFFICE.has(parentName) || BROWSERS.has(parentName) || EMAIL.has(parentName)) && /\\(?:users\\[^\\]+\\downloads|users\\[^\\]+\\appdata\\local\\temp)\\/i.test(command)) {
-      reason = 'A script host was launched by an Office, browser, or email application with a script in a user-writable folder';
+    } else if ((name === 'wscript.exe' || name === 'cscript.exe') && hasTrustedAppAncestor && /\\(?:users\\[^\\]+\\downloads|users\\[^\\]+\\appdata\\local\\temp)\\/i.test(command)) {
+      reason = 'A script host was launched within an Office, browser, or email application process chain with a script in a user-writable folder';
     }
     if (reason) findings.push({
       pid: Number(item.pid) || 0,
