@@ -1,3 +1,10 @@
+## 0.5.9 — Browser warning-page blocking permissions
+
+- Fixed signed browser-domain rules so redirects to the Marsh-branded warning page are authorized for HTTP and HTTPS sites.
+- Replaced the unused optional all-sites permission with explicit HTTP/HTTPS host permissions required by Chrome for redirect rules.
+- Added runtime permission checks and a visible popup warning when website access is restricted.
+- Added regression coverage for 0089.mywbe3.com, warning-page redirects, host permissions, and aligned desktop/native/browser versions at 0.5.9.
+
 ## 0.5.8 — Groq hostname insights and desktop update notifications
 
 - Added optional Groq-powered hostname-only explanations to the Marsh-branded browser block page through the Cloudflare Worker. The API key remains a server-side Worker secret; webpage content is not sent. AI output is advisory and never overrides signed threat-list decisions.
