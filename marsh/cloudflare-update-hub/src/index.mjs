@@ -153,8 +153,7 @@ async function proxyDefinitions(env) {
       method: 'GET',
       headers: { Accept: 'application/json' },
       redirect: 'manual',
-      cache: 'no-store',
-      cf: { cacheTtl: 0, cacheEverything: false }
+      cache: 'no-store'
     });
     if (upstream.status >= 300 && upstream.status < 400) {
       return response('Definition origin returned an unexpected redirect; refusing to follow it.', 502, { 'Cache-Control': 'no-store' });
