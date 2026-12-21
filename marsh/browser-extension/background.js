@@ -119,7 +119,38 @@ chrome.runtime.onStartup.addListener(() => {
   refreshFeed().catch(() => {});
 });
 chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) refreshFeed().catch(() => {}); });
+
+/*
+ * Capture the top-level URL before declarativeNetRequest redirects it.
+ * The browser warning page can then request the hostname from this worker;
+ * document.referrer is not reliable for extension redirects.
+ */
+chrome.webNavigation.onBeforeNavigate.addListener(details => {
+  if (details.frameId !== 0 || !Number.isInteger(details.tabId) || details.tabId < 0) return;
+  let parsed;
+  try { parsed = new URL(details.url); } catch { return; }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+  const hostname = parsed.hostname.toLowerCase();
+  if (!hostname || hostname.length > 253) return;
+  chrome.storage.session.set({
+    ['marshBlockedHost:' + details.tabId]: { hostname, capturedAt: Date.now() }
+  }).catch(() => {});
+}, { url: [{ schemes: ['http', 'https'] }] });
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message && message.type === 'get-blocked-host') {
+    const tabId = _sender && _sender.tab && _sender.tab.id;
+    if (!Number.isInteger(tabId) || tabId < 0) { sendResponse({ hostname: '' }); return false; }
+    const key = 'marshBlockedHost:' + tabId;
+    chrome.storage.session.get(key).then(async data => {
+      const entry = data[key];
+      await chrome.storage.session.remove(key);
+      const fresh = entry && Date.now() - Number(entry.capturedAt) <= 30000;
+      sendResponse({ hostname: fresh ? String(entry.hostname || '') : '' });
+    }).catch(() => sendResponse({ hostname: '' }));
+    return true;
+  }
+
   if (message && message.type === 'set-url' && typeof message.url === 'string') {
     let parsed;
     try { parsed = new URL(message.url); if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.href.length > 2048) throw new Error('Use an HTTPS URL without embedded credentials.'); }
