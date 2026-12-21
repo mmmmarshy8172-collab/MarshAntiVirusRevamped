@@ -50,37 +50,75 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
 
 (async () => {
   const postureEnabled = PlatformSecurity.normalize({
+    osCaption: 'Microsoft Windows 11 Pro',
+    osVersion: '10.0.26100',
+    osBuild: '26100',
     secureBoot: true,
     tpmPresent: true,
     tpmReady: true,
     vbsStatus: 2,
-    hvciConfigured: [2],
-    hvciRunning: [2, 5],
+    securityServicesConfigured: [1, 2, 3, 4, 5, 7],
+    securityServicesRunning: [1, 2, 3, 4, 5, 7],
     vulnerableDriverBlocklist: null,
     controlledFolderAccess: 1,
-    defender: { serviceEnabled: true, antivirusEnabled: true, realTimeProtectionEnabled: true, tamperProtected: true }
+    defender: {
+      serviceEnabled: true,
+      antivirusEnabled: true,
+      realTimeProtectionEnabled: true,
+      behaviorMonitoringEnabled: true,
+      tamperProtected: true,
+      networkProtection: 1,
+      puaProtection: 1,
+      cloudProtectionLevel: 2,
+      asrRules: [
+        { id: '26190899-1602-49e8-8b27-eb1d0a1ce869', action: 1 },
+        { id: 'd4f940ab-401b-4efc-aadc-ad5f3c50688a', action: 2 },
+        { id: '3b576869-a4ec-4529-8536-b80a7769e899', action: 6 }
+      ]
+    }
   });
   ok(postureEnabled.secureBoot === 'enabled' && postureEnabled.tpm.present === 'enabled' && postureEnabled.tpm.ready === 'enabled',
     'Platform posture correctly reports Secure Boot and TPM evidence');
-  ok(postureEnabled.vbs === 'running' && postureEnabled.hvci === 'running' && postureEnabled.kernelStackProtection === 'running',
-    'Platform posture distinguishes running VBS, HVCI and kernel stack protection');
-  ok(postureEnabled.vulnerableDriverBlocklist === 'enabled-by-hvci' && postureEnabled.controlledFolderAccess === 'enabled',
-    'Platform posture recognizes HVCI-backed driver blocklist enforcement and Controlled Folder Access');
-  ok(postureEnabled.defender.realtime === 'enabled' && postureEnabled.defender.tamperProtection === 'enabled',
-    'Platform posture reports Defender real-time and Tamper Protection states');
+  ok(postureEnabled.vbs === 'running' && postureEnabled.hvci === 'running' &&
+    postureEnabled.credentialGuard === 'running' && postureEnabled.kernelStackProtection === 'running',
+    'Platform posture distinguishes running VBS, Credential Guard, HVCI and kernel stack protection');
+  ok(postureEnabled.secureLaunch === 'running' && postureEnabled.smmFirmwareMeasurement === 'running' &&
+    postureEnabled.hypervisorEnforcedPagingTranslation === 'running',
+    'Platform posture reports additional Windows virtualization-backed security services');
+  ok(postureEnabled.vulnerableDriverBlocklist === 'unknown' && postureEnabled.controlledFolderAccess === 'enabled',
+    'Platform posture does not infer driver-blocklist policy from HVCI and reports Controlled Folder Access separately');
+  ok(postureEnabled.defender.realtime === 'enabled' && postureEnabled.defender.behaviorMonitoring === 'enabled' &&
+    postureEnabled.defender.tamperProtection === 'enabled',
+    'Platform posture reports Defender real-time, behavior monitoring and Tamper Protection states');
+  ok(postureEnabled.defender.networkProtection === 'enabled' && postureEnabled.defender.puaProtection === 'enabled' &&
+    postureEnabled.defender.cloudProtection === 'advanced',
+    'Platform posture reports Defender Network Protection, PUA and cloud protection settings');
+  ok(postureEnabled.defender.asr.state === 'reported' && postureEnabled.defender.asr.counts.block === 1 &&
+    postureEnabled.defender.asr.counts.audit === 1 && postureEnabled.defender.asr.counts.warn === 1,
+    'Platform posture summarizes Defender Attack Surface Reduction rules by enforcement mode');
   ok(postureEnabled.marsh.minifilter === 'not-included-in-this-build' && postureEnabled.marsh.elam === 'not-installed' && postureEnabled.marsh.ppl === 'not-registered',
     'Platform posture never claims that Marsh kernel, ELAM or PPL components are installed');
   const postureUnknown = PlatformSecurity.normalize({});
   ok(postureUnknown.secureBoot === 'unknown' && postureUnknown.vbs === 'unknown' &&
-    postureUnknown.hvci === 'unknown' && postureUnknown.controlledFolderAccess === 'unknown',
+    postureUnknown.hvci === 'unknown' && postureUnknown.controlledFolderAccess === 'unknown' &&
+    postureUnknown.defender.networkProtection === 'unknown' && postureUnknown.defender.asr.state === 'unknown',
     'Missing Windows security evidence remains unknown instead of being misreported as disabled or enabled');
+  const postureConfiguredNotRunning = PlatformSecurity.normalize({
+    securityServicesConfigured: [1, 2, 5, 6],
+    securityServicesRunning: []
+  });
+  ok(postureConfiguredNotRunning.credentialGuard === 'configured-not-running' &&
+    postureConfiguredNotRunning.hvci === 'configured-not-running' &&
+    postureConfiguredNotRunning.kernelStackProtection === 'audit-configured-not-running',
+    'Platform posture distinguishes configured but inactive security services from running protections');
   const postureDisabled = PlatformSecurity.normalize({
-    secureBoot: false, tpmPresent: false, vbsStatus: 0, hvciConfigured: [], hvciRunning: [],
-    vulnerableDriverBlocklist: 0, controlledFolderAccess: 0
+    secureBoot: false, tpmPresent: false, vbsStatus: 0, securityServicesConfigured: [], securityServicesRunning: [],
+    vulnerableDriverBlocklist: 0, controlledFolderAccess: 0,
+    defender: { networkProtection: 0, puaProtection: 0, cloudProtectionLevel: 0, asrRules: [] }
   });
   ok(postureDisabled.secureBoot === 'disabled' && postureDisabled.tpm.present === 'disabled' &&
     postureDisabled.hvci === 'not-configured' && postureDisabled.vulnerableDriverBlocklist === 'disabled' &&
-    postureDisabled.controlledFolderAccess === 'disabled',
+    postureDisabled.controlledFolderAccess === 'disabled' && postureDisabled.defender.networkProtection === 'disabled',
     'Platform posture distinguishes explicitly disabled protections from unavailable evidence');
 
   // Native service protocol tests use a deterministic fake pipe; live Windows integration is covered by test-native-service.ps1.
