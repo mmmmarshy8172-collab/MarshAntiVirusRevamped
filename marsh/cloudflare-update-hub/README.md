@@ -12,11 +12,13 @@ Routes:
 ## Cloudflare configuration
 
 No R2 bucket or paid storage product is used. Configure these non-secret Worker variables:
-- `DEFINITIONS_ORIGIN` = `https://muddy-unit-9c45.mmmmarshy8172.workers.dev/`
+- Add a **Service Binding** named `DEFINITIONS_SERVICE` targeting the existing Worker `muddy-unit-9c45` (production environment). This avoids Cloudflare error 1042 when one Worker calls another Worker in the same account.
 - `GITHUB_OWNER` = `mmmmarshy8172-collab`
 - `GITHUB_REPO` = `MarshAntiVirusRevamped`
 
 Add one encrypted Worker secret named `GITHUB_TOKEN`. Create a GitHub fine-grained personal access token restricted to this repository with **Contents: read-only** permission. Do not paste the token into this repository, the app, or a chat. Enter it only in Cloudflare's Worker Secrets interface. The Worker uses it only for GitHub's release metadata and release-asset API calls; it does not expose the token to clients.
+
+The definitions proxy uses the `DEFINITIONS_SERVICE` binding; do not configure `DEFINITIONS_ORIGIN` for this version.
 
 The Worker accepts only GET and OPTIONS. It never exposes a GitHub directory listing or an upload route. It only returns assets whose names match the Marsh release naming rules. GitHub's short-lived release-asset redirect is followed without forwarding the GitHub token to the asset host.
 
