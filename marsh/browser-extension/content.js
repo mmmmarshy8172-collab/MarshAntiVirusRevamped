@@ -54,7 +54,20 @@
     for (const finding of result.findings) { const item = document.createElement('li'); item.textContent = finding; list.appendChild(item); }
     section.append(close, heading, message, list); root.append(style, section);
   }
-  function runScan() { timer = null; try { showWarning(globalThis.MarshPageInspector.analyze(snapshot())); } catch {} }
+  async function runScan() {
+    timer = null;
+    try {
+      const result = globalThis.MarshPageInspector.analyze(snapshot());
+      if (result.risk === 'block') {
+        const response = await chrome.runtime.sendMessage({
+          type: 'block-suspicious-page', score: result.score,
+          independentSignals: result.independentSignals, findings: result.findings
+        }).catch(() => null);
+        if (response && response.ok) return;
+      }
+      showWarning(result);
+    } catch {}
+  }
   function schedule() { if (timer === null && !dismissed) timer = setTimeout(runScan, 1400); }
   schedule();
   try {
