@@ -27,8 +27,13 @@ try {
     }
 
     foreach ($file in @('MarshProtectionService.exe', 'MarshProtectionClient.exe')) {
-        if (-not (Test-Path -LiteralPath (Join-Path $actualSource $file) -PathType Leaf)) {
+        $sourceFile = Join-Path $actualSource $file
+        if (-not (Test-Path -LiteralPath $sourceFile -PathType Leaf)) {
             throw "Required native service file is missing: $file"
+        }
+        $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($sourceFile)
+        if ($version.FileVersion -notlike '0.5.7*' -or $version.ProductVersion -notlike '0.5.7*') {
+            throw "Refusing to install stale or mismatched $file (file=$($version.FileVersion), product=$($version.ProductVersion)); expected 0.5.7."
         }
     }
 
@@ -60,6 +65,14 @@ try {
 
     Copy-Item -LiteralPath (Join-Path $actualSource 'MarshProtectionService.exe') -Destination $serviceExe -Force
     Copy-Item -LiteralPath (Join-Path $actualSource 'MarshProtectionClient.exe') -Destination $clientExe -Force
+    foreach ($file in @('MarshProtectionService.exe', 'MarshProtectionClient.exe')) {
+        $sourceHash = (Get-FileHash -LiteralPath (Join-Path $actualSource $file) -Algorithm SHA256).Hash
+        $installedPath = Join-Path $serviceDirectory $file
+        $installedHash = (Get-FileHash -LiteralPath $installedPath -Algorithm SHA256).Hash
+        if ($sourceHash -ne $installedHash) {
+            throw "Installed copy verification failed for $file; refusing to register the service."
+        }
+    }
     & (Join-Path $env:SystemRoot 'System32\icacls.exe') $serviceExe /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:RX' '*S-1-5-32-545:RX' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Could not apply protected permissions to the service executable.' }
     & (Join-Path $env:SystemRoot 'System32\icacls.exe') $clientExe /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:RX' '*S-1-5-32-545:RX' | Out-Null
