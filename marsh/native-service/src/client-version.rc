@@ -15,11 +15,11 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "Marsh\0"
       VALUE "FileDescription", "MarshAntiVirus Authenticated Service Client\0"
-      VALUE "FileVersion", "0.5.8.0\0"
+      VALUE "FileVersion", "0.5.9.0\0"
       VALUE "InternalName", "MarshProtectionClient\0"
       VALUE "OriginalFilename", "MarshProtectionClient.exe\0"
       VALUE "ProductName", "MarshAntiVirus\0"
-      VALUE "ProductVersion", "0.5.8\0"
+      VALUE "ProductVersion", "0.5.9\0"
     END
   END
   BLOCK "VarFileInfo"
