@@ -613,7 +613,9 @@ const posturePreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'u
 const postureBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
 const postureHtml = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
 const postureTools = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
-const postureRoutine = (postureTools.match(/async function securityPosture\(\) \{[\s\S]*?\n\}/) || [])[0] || '';
+const postureStart = postureTools.indexOf('async function securityPosture()');
+const postureEnd = postureTools.indexOf('async function defenderUpdate()', postureStart);
+const postureRoutine = postureStart >= 0 && postureEnd > postureStart ? postureTools.slice(postureStart, postureEnd) : '';
 ok(postureMain.includes("H('security:posture', () => T.securityPosture())") &&
   posturePreload.includes("'security:posture'") && postureBridge.includes("call('security:posture')") &&
   postureHtml.includes('platformSecurityCard'),
