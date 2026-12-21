@@ -1,6 +1,6 @@
 'use strict';
 
-// plist >=5.2.2 is ESM-only and exposes named parse/build exports.
+// plist >=5.1.2 is ESM-only and exposes named parse/build exports.
 // Electron packaging dependencies still use default imports from plist 3.x.
 // Convert only those known build-tool imports to namespace imports at install
 // time. No network requests are made and no runtime application code is changed.
@@ -51,13 +51,13 @@ function walkJavaScript(directory, visit) {
 async function patchInstalledPackages() {
   const plistEntry = require.resolve('plist');
   const plistPackage = findPackageRoot(plistEntry, 'plist');
-  if (plistPackage.metadata.version !== '5.2.2' || plistPackage.metadata.type !== 'module') {
-    throw new Error('Expected patched ESM plist@5.2.2; found ' +
+  if (plistPackage.metadata.version !== '5.1.2' || plistPackage.metadata.type !== 'module') {
+    throw new Error('Expected patched ESM plist@5.1.2; found ' +
       plistPackage.metadata.version + ' (' + (plistPackage.metadata.type || 'commonjs') + ').');
   }
   const plistApi = await import('plist');
   if (typeof plistApi.parse !== 'function' || typeof plistApi.build !== 'function') {
-    throw new Error('plist@5.2.2 does not expose the expected named parse/build API.');
+    throw new Error('plist@5.1.2 does not expose the expected named parse/build API.');
   }
 
   const reports = [];
@@ -88,7 +88,7 @@ async function patchInstalledPackages() {
     }
     reports.push(packageName + ': converted ' + patched + ' import(s)');
   }
-  process.stdout.write('[Marsh] ' + reports.join('; ') + '; plist@5.2.2 API verified.\n');
+  process.stdout.write('[Marsh] ' + reports.join('; ') + '; plist@5.1.2 API verified.\n');
 }
 
 if (require.main === module) {

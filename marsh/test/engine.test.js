@@ -20,6 +20,7 @@ const ProcessSignals = require('../engine/processSignals');
 const NativeService = require('../engine/nativeServiceClient');
 const PlatformSecurity = require('../engine/platformSecurity');
 const DriverAudit = require('../engine/driverAudit');
+const PlistCompat = require('../tools/patch-plist-esm.cjs');
 const { EventEmitter } = require('events');
 const MarshRules = require('../browser-extension/rules');
 const zlib = require('zlib');
@@ -122,6 +123,16 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     postureDisabled.controlledFolderAccess === 'disabled' && postureDisabled.defender.networkProtection === 'disabled',
     'Platform posture distinguishes explicitly disabled protections from unavailable evidence');
 
+  const plistImportSource = [
+    'import plist from "plist";',
+    "import plist_1 from 'plist';",
+    'import { parse } from "plist";'
+  ].join('\\n');
+  const plistPatchedSource = PlistCompat.replaceDefaultPlistImports(plistImportSource);
+  ok(plistPatchedSource.includes('import * as plist from "plist";') &&
+    plistPatchedSource.includes("import * as plist_1 from 'plist';") &&
+    plistPatchedSource.includes('import { parse } from "plist";'),
+    'Plist ESM import compatibility patch rewrites only default imports');
   const driverInventory = DriverAudit.normalizeInventory([
     {
       name: 'ExampleDriver',

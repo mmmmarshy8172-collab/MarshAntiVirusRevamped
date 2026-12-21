@@ -108,6 +108,6 @@
     "@electron/rebuild": {
       "node-gyp": "^13.2.0"
     },
-    "plist": "5.2.2"
+    "plist": "5.1.2"
   }
 }
