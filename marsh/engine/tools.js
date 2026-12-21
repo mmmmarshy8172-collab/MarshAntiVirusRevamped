@@ -402,15 +402,17 @@ $ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running'
   }
   await Promise.all(Array.from({ length: 3 }, () => inspectWorker()));
   const sorted = DriverAudit.sortForReview(results);
+  const inventoryTruncated = inventory.truncated ||
+    Number(raw.totalReported || 0) > raw.drivers.length;
   return {
     generatedAt: new Date().toISOString(),
     inventorySource: 'Windows Win32_SystemDriver and Win32_PnPSignedDriver',
     totalReported: Number.isFinite(Number(raw.totalReported)) ? Number(raw.totalReported) : inventory.totalReported,
     returned: sorted.length,
-    truncated: inventory.truncated || Number(raw.totalReported || 0) > sorted.length,
+    truncated: inventoryTruncated,
     items: sorted,
     summary: DriverAudit.summarize(sorted, Number(raw.totalReported) || inventory.totalReported,
-      inventory.truncated || Number(raw.totalReported || 0) > sorted.length),
+      inventoryTruncated),
     notes: [
       'This audit inspects registered Windows driver service images (.sys) using local hashes, bounded PE inspection, and Windows catalog-aware signature status.',
       'Valid signatures and known publishers do not exempt driver contents from inspection.',
