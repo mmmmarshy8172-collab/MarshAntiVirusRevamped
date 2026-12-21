@@ -429,8 +429,9 @@ ok(
   ok(fs.readFileSync(hosts, 'utf8').trim() === '127.0.0.1 localhost', 'Web shield removes only its own marked hosts entries');
   await assert.rejects(() => tools.webSet(true, list, hosts, ['different.example']), /does not match/);
   ok(true, 'Web shield refuses a local blocklist that differs from the active signed definitions');
-  ok(toolsSrc.includes('[System.IO.File]::Replace($source, $destination, $backup, $true)') &&
-    toolsSrc.includes('Windows could not safely replace the hosts file'),
+  const toolsSource = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
+  ok(toolsSource.includes('[System.IO.File]::Replace($source, $destination, $backup, $true)') &&
+    toolsSource.includes('Windows could not safely replace the hosts file'),
     'Windows hosts updates use ReplaceFile with a recoverable backup and a clear permission error');
   const tooManyDomains = Array.from({ length: tools.MAX_HOSTS_DOMAINS + 1 }, (_, index) => `d${index}.example`);
   await assert.rejects(() => tools.writeBlocklist(tooManyDomains, path.join(tmp, 'oversize-blocklist.txt')), /exceeds the/);
