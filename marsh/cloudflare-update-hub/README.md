@@ -29,3 +29,18 @@ Create a published GitHub Release in the private repository and attach the sourc
 The source ZIP and installer must be reviewed before attaching them. Never attach private signing keys, tokens, passwords, or other secrets.
 
 See `../CLOUDFLARE_SETUP.md` for dashboard steps.
+
+## Optional Groq AI domain explanations
+
+The browser block page can request a hostname-only explanation from the `/ai/site-assessment` endpoint. The endpoint sends only a validated hostname to Groq; it does not fetch the blocked website or send URL paths, query strings, page contents, or credentials. The AI result is advisory and never changes the signed domain-blocking rules.
+
+Before enabling this endpoint in the Cloudflare dashboard:
+
+1. Open **Workers & Pages → marsh-update-hub → Settings → Variables and Secrets**.
+2. Add a secret named `GROQ_API_KEY` containing the Groq API key. Never put this key in GitHub source, a GitHub Actions variable, the extension, or a desktop app.
+3. Open **Settings → Bindings**, add a **Rate limiting** binding named `AI_RATE_LIMITER`, and configure a conservative limit such as 10 requests per 60 seconds per IP.
+4. Optionally add a text variable named `GROQ_MODEL` with a model ID currently enabled for your Groq account. If omitted, the Worker uses `llama-3.3-70b-versatile`.
+5. Deploy the Worker after adding the secret and binding.
+
+The endpoint intentionally returns HTTP 503 when the API key or rate-limiting binding is missing. It returns 429 when the limit is reached. The extension keeps the original Marsh block active if Groq is unavailable. The hostname may be visible to Groq as part of the assessment request; users should be informed of this third-party processing.
+
