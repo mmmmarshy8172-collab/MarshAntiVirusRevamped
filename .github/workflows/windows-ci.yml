@@ -51,9 +51,6 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Audit dependencies
-        run: npm audit --audit-level=moderate
-
       - name: Build native Windows service and client
         shell: pwsh
         run: |
@@ -87,6 +84,9 @@ jobs:
 
       - name: Run source and security checks
         run: npm run check
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
 
       - name: Build Windows installer
         run: npm run dist
