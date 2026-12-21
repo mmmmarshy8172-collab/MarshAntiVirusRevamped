@@ -586,5 +586,10 @@ ok(/try\s*\{\s*await Q\.init\(/.test(mainSourceForStartup) &&
   /\}\)\.catch\(error\s*=>\s*\{\s*console\.error\('\[MarshAntiVirus\] Fatal startup error:'/.test(mainSourceForStartup),
   'Quarantine key failures no longer prevent dashboard startup and fatal startup errors are handled');
 
+const releaseUpdateSource = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
+ok(releaseUpdateSource.includes("https://marsh-update-hub.mmmmarshy8172.workers.dev/metadata/latest.json") && releaseUpdateSource.includes('async function checkApplicationUpdate()'), 'Desktop release checker queries the configured update-hub metadata endpoint');
+ok(releaseUpdateSource.includes('compareVersions(metadata.version, app.getVersion())') && releaseUpdateSource.includes("comparison > 0"), 'Desktop release checker compares published version against the installed app version');
+ok(releaseUpdateSource.includes('setTimeout(() => checkApplicationUpdate(), 8000)') && releaseUpdateSource.includes('setInterval(() => checkApplicationUpdate(), 6 * 60 * 60 * 1000)'), 'Desktop release checker runs after startup and repeats periodically');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
