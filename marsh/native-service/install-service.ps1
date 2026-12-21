@@ -79,6 +79,11 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Could not apply protected permissions to the authenticated client executable.' }
 
     Invoke-Sc -ScArguments @('create', $serviceName, 'binPath=', ('"' + $serviceExe + '"'), 'start=', 'auto', 'obj=', 'NT AUTHORITY\LocalService', 'DisplayName=', 'Marsh Protection Service')
+    # Only SYSTEM and Administrators may start, stop, reconfigure, or delete the service.
+    # Authenticated users retain read-only status/config queries used by the desktop client.
+    # This blocks ordinary unelevated processes from stopping Marsh through the Service Control Manager.
+    $serviceSddl = 'D:(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCRC;;;AU)'
+    Invoke-Sc -ScArguments @('sdset', $serviceName, $serviceSddl)
     Invoke-Sc -ScArguments @('description', $serviceName, 'MarshAntiVirus read-only native verification and service IPC component')
     Invoke-Sc -ScArguments @('failure', $serviceName, 'reset=', '86400', 'actions=', 'restart/5000/restart/15000/restart/60000')
     Invoke-Sc -ScArguments @('failureflag', $serviceName, '1')
