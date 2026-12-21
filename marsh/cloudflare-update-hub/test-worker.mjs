@@ -19,6 +19,17 @@ const calls = [];
 globalThis.fetch = async (url, init = {}) => {
   const href = String(url);
   calls.push({ href, init });
+  if (href === 'https://api.groq.com/openai/v1/chat/completions') {
+    assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-groq-key');
+    const payload = JSON.parse(init.body);
+    assert.equal(payload.model, 'test-model');
+    assert.equal(payload.messages[1].content, JSON.stringify({ hostname: 'phishing.example' }));
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
+      category: 'phishing', confidence: 'medium',
+      summary: 'The hostname contains signals sometimes associated with impersonation.',
+      indicators: ['Brand-like wording in the hostname']
+    }) } }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  }
   if (href === 'https://api.github.com/repos/mmmmarshy8172-collab/MarshAntiVirusRevamped/releases/latest') {
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-github-token');
     assert.equal(new Headers(init.headers).get('accept'), 'application/vnd.github+json');
@@ -47,8 +58,46 @@ try {
     },
     GITHUB_OWNER: 'mmmmarshy8172-collab',
     GITHUB_REPO: 'MarshAntiVirusRevamped',
-    GITHUB_TOKEN: 'test-github-token'
+    GITHUB_TOKEN: 'test-github-token',
+    GROQ_API_KEY: 'test-groq-key',
+    GROQ_MODEL: 'test-model',
+    AI_RATE_LIMITER: { limit: async ({ key }) => ({ success: key === '203.0.113.10' }) }
   };
+
+  const assessment = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ hostname: 'phishing.example' })
+  }), env);
+  assert.equal(assessment.status, 200);
+  const assessmentBody = await assessment.json();
+  assert.equal(assessmentBody.category, 'phishing');
+  assert.equal(assessmentBody.confidence, 'medium');
+  assert.equal(assessmentBody.basis, 'hostname_only');
+
+  const invalidAssessment = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ hostname: 'https://phishing.example/login?token=secret' })
+  }), env);
+  assert.equal(invalidAssessment.status, 400);
+
+  const limitedAssessment = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '198.51.100.20' },
+    body: JSON.stringify({ hostname: 'phishing.example' })
+  }), env);
+  assert.equal(limitedAssessment.status, 429);
+
+  const noAIKey = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ hostname: 'phishing.example' })
+  }), { ...env, GROQ_API_KEY: '' });
+  assert.equal(noAIKey.status, 503);
+
+  const noRateLimiter = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ hostname: 'phishing.example' })
+  }), { ...env, AI_RATE_LIMITER: undefined });
+  assert.equal(noRateLimiter.status, 503);
 
   const feed = await worker.fetch(new Request('https://hub.example/definitions/latest.json'), env);
   assert.equal(feed.status, 200);
