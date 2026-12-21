@@ -101,6 +101,24 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(finding(disguised) && finding(disguised).score >= 55 && !finding(disguised).signatureMatch, 'Executable content with a media extension is flagged as suspicious');
   ok(finding(doubleExtension) && finding(doubleExtension).score >= 60, 'Misleading double extension is flagged');
   ok(finding(script) && finding(script).score >= 40, 'Encoded PowerShell pattern is flagged');
+  const originalFetchForMb = global.fetch;
+  let mbLookupCalls = 0;
+  global.fetch = async (url, options = {}) => {
+    mbLookupCalls++;
+    assert.equal(String(url), 'https://mb-api.abuse.ch/api/v1/');
+    assert.equal(new Headers(options.headers).get('Auth-Key'), 'test-key');
+    return new Response(JSON.stringify({ query_status: 'hash_not_found' }), {
+      status: 200, headers: { 'Content-Type': 'application/json' }
+    });
+  };
+  try {
+    await scanner.inspect(script, { mbKey: 'test-key' });
+    ok(mbLookupCalls === 0, 'Ordinary file inspection never sends automatic MalwareBazaar queries');
+    await scanner.inspect(script, { mbKey: 'test-key', mbLookup: true });
+    ok(mbLookupCalls === 1, 'MalwareBazaar lookup runs only when explicitly requested by its caller');
+  } finally {
+    global.fetch = originalFetchForMb;
+  }
   ok(finding(known) && finding(known).signatureMatch && finding(known).sha256 === knownHash, 'Known SHA-256 hash is matched even after file renaming');
   ok(!finding(cleanText) && !finding(cleanScript) && !finding(cleanExe), 'Ordinary text, script and executable samples are not flagged');
   ok(finding(jsPayload) && finding(jsPayload).verdict === 'suspicious', 'JavaScript decoded-content execution pattern is detected');
