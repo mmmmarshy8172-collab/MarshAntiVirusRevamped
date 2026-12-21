@@ -1,9 +1,27 @@
 {
   "product": "MarshAntiVirus",
   "version": "0.5.6",
-  "channel": "manual-download",
+  "tag": "v0.5.6",
+  "name": "MarshAntiVirus 0.5.6",
   "publishedAt": "2026-12-20T00:00:00Z",
-  "sourcePath": "/source/MarshAntiVirus-0.5.6-Cloudflare-Source.zip",
-  "installerPath": "/releases/MarshAntiVirus-Setup-0.5.6.exe",
-  "notes": "Example release information only. The current desktop application does not automatically install releases from this metadata."
+  "prerelease": false,
+  "assets": [
+    {
+      "name": "MarshAntiVirus-0.5.6-Source.zip",
+      "size": 580576,
+      "contentType": "application/zip",
+      "downloadCount": 0,
+      "downloadUrl": "https://your-update-worker.example/source/MarshAntiVirus-0.5.6-Source.zip"
+    },
+    {
+      "name": "MarshAntiVirus-Setup-0.5.6.exe",
+      "size": 0,
+      "contentType": "application/octet-stream",
+      "downloadCount": 0,
+      "downloadUrl": "https://your-update-worker.example/releases/MarshAntiVirus-Setup-0.5.6.exe"
+    }
+  ],
+  "sourceDownloadUrl": "https://your-update-worker.example/source/MarshAntiVirus-0.5.6-Source.zip",
+  "installerDownloadUrl": "https://your-update-worker.example/releases/MarshAntiVirus-Setup-0.5.6.exe",
+  "releaseNotesUrl": "https://github.com/mmmmarshy8172-collab/MarshAntiVirusRevamped/releases"
 }
