@@ -154,6 +154,16 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(DriverAudit.windowsDriverPath('\\\\server\\share\\remote.sys') === '' &&
     DriverAudit.windowsDriverPath('relative\\driver.sys') === '',
     'Driver inspection rejects UNC and relative paths instead of following them');
+  const ambiguousDriverInventory = DriverAudit.normalizeInventory([{
+    name: 'SharedNameDriver',
+    path: 'C:\\Windows\\System32\\drivers\\shared.sys',
+    providers: ['Vendor One', 'Vendor Two'],
+    signers: ['Signer One', 'Signer Two']
+  }]);
+  ok(ambiguousDriverInventory.items[0].metadataAmbiguous === true &&
+    ambiguousDriverInventory.items[0].providers.length === 2 &&
+    ambiguousDriverInventory.items[0].signers.length === 2,
+    'Conflicting Plug-and-Play provenance is preserved as ambiguous, never resolved by filename guesswork');
   const genuineDriverAssessment = DriverAudit.assess(driverInventory.items[0], {
     sha256: 'a'.repeat(64), hashSkipped: false, size: 16384, pe: { valid: true },
     score: 0,
