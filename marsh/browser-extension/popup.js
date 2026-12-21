@@ -11,7 +11,7 @@ function render(status) {
   const navigationCount = Number(status.navigationRules || 0);
   $('state').textContent = status.ok
     ? (count > 0 && navigationCount > 0
-      ? `Signed browser blocking is active (${count.toLocaleString()} rules; ${navigationCount.toLocaleString()} cover top-level navigation).`
+      ? `Signed domain blocking is active (${count.toLocaleString()} rules; ${navigationCount.toLocaleString()} cover top-level navigation).`
       : count > 0
         ? 'Warning: blocking rules are loaded, but none cover top-level navigation.'
         : 'Definitions verified, but the bundle contains no blocked domains.')
