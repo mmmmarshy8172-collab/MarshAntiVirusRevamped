@@ -3,6 +3,8 @@
 const fs = require('fs'), fsp = fs.promises, path = require('path'), os = require('os'), crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const PlatformSecurity = require('./platformSecurity');
+const DriverAudit = require('./driverAudit');
+const Scanner = require('./scanner');
 const run = (c, a) => new Promise(res => execFile(c, a, { windowsHide: true, maxBuffer: 1 << 24, timeout: 15000 }, (e, o, er) => res({ ok: !e, out: o || '', err: (er || (e && e.message) || '').toString().trim() })));
 const WIN = process.platform === 'win32';
 const psQuote = value => "'" + String(value).replace(/'/g, "''") + "'";
@@ -265,6 +267,157 @@ try {
   const raw = parseJsonOutput(result.out);
   if (!raw || typeof raw !== 'object') throw new Error('Windows returned an invalid security posture response.');
   return PlatformSecurity.normalize(raw);
+}
+
+
+async function driverAudit() {
+  if (!WIN) throw new Error('Driver inventory and inspection are available on Windows only.');
+  const script = `
+$ErrorActionPreference = 'Stop'
+function Resolve-DriverImagePath([string]$value) {
+  if ([string]::IsNullOrWhiteSpace($value)) { return '' }
+  $expanded = [Environment]::ExpandEnvironmentVariables($value.Trim())
+  $m = [regex]::Match($expanded, '^\\s*"([^"]+\\.sys)"', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+  if (-not $m.Success) {
+    $m = [regex]::Match($expanded, '^\\s*(.+?\\.sys)(?:\\s|$)', [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+  }
+  if (-not $m.Success) { return '' }
+  $candidate = $m.Groups[1].Value.Trim().Trim('"')
+  if ($candidate.StartsWith('\\??\\', [System.StringComparison]::OrdinalIgnoreCase)) {
+    $candidate = $candidate.Substring(4)
+  }
+  if ($candidate.StartsWith('\\SystemRoot\\', [System.StringComparison]::OrdinalIgnoreCase)) {
+    $candidate = Join-Path $env:SystemRoot $candidate.Substring(12)
+  } elseif ($candidate.StartsWith('System32\\', [System.StringComparison]::OrdinalIgnoreCase)) {
+    $candidate = Join-Path $env:SystemRoot $candidate
+  }
+  try {
+    if (-not [System.IO.Path]::IsPathRooted($candidate)) { return '' }
+    return [System.IO.Path]::GetFullPath($candidate)
+  } catch { return '' }
+}
+
+$pnpByFile = @{}
+try {
+  foreach ($p in @(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction Stop)) {
+    $driverName = [string]$p.DriverName
+    $leaf = [System.IO.Path]::GetFileName($driverName).ToLowerInvariant()
+    if ([string]::IsNullOrWhiteSpace($leaf)) { continue }
+    if (-not $pnpByFile.ContainsKey($leaf)) {
+      $signedValue = $null
+      if ($null -ne $p.IsSigned) { $signedValue = [bool]$p.IsSigned }
+      $pnpByFile[$leaf] = [pscustomobject]@{
+        provider = [string]$p.DriverProviderName
+        signer = [string]$p.Signer
+        version = [string]$p.DriverVersion
+        driverDate = [string]$p.DriverDate
+        infName = [string]$p.InfName
+        pnpReportedSigned = $signedValue
+        deviceInstances = 1
+      }
+    } else {
+      $pnpByFile[$leaf].deviceInstances++
+    }
+  }
+} catch {}
+
+$allRows = @()
+$systemRows = @(Get-CimInstance -ClassName Win32_SystemDriver -ErrorAction Stop)
+foreach ($d in $systemRows) {
+  $imagePath = Resolve-DriverImagePath ([string]$d.PathName)
+  if ([string]::IsNullOrWhiteSpace($imagePath)) { continue }
+  $leaf = [System.IO.Path]::GetFileName($imagePath).ToLowerInvariant()
+  $pnp = $pnpByFile[$leaf]
+  $allRows += [pscustomobject]@{
+    name = [string]$d.Name
+    displayName = [string]$d.DisplayName
+    path = $imagePath
+    state = [string]$d.State
+    startMode = [string]$d.StartMode
+    serviceType = [string]$d.ServiceType
+    provider = if ($null -ne $pnp) { $pnp.provider } else { '' }
+    signer = if ($null -ne $pnp) { $pnp.signer } else { '' }
+    version = if ($null -ne $pnp) { $pnp.version } else { '' }
+    driverDate = if ($null -ne $pnp) { $pnp.driverDate } else { '' }
+    infName = if ($null -ne $pnp) { $pnp.infName } else { '' }
+    pnpReportedSigned = if ($null -ne $pnp) { $pnp.pnpReportedSigned } else { $null }
+    deviceInstances = if ($null -ne $pnp) { $pnp.deviceInstances } else { 0 }
+  }
+}
+$ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running') { 0 } else { 1 } } }, @{ Expression = { if ($_.startMode -in @('Boot','System')) { 0 } else { 1 } } }, name)
+[pscustomobject]@{
+  totalReported = $allRows.Count
+  drivers = @($ordered | Select-Object -First 512)
+} | ConvertTo-Json -Compress -Depth 5
+`;
+  const result = await runPowerShell(script, 45000);
+  if (!result.ok) throw new Error(result.err || 'Windows driver inventory could not be collected.');
+  const raw = parseJsonOutput(result.out);
+  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.drivers)) {
+    throw new Error('Windows returned an invalid driver inventory response.');
+  }
+  const inventory = DriverAudit.normalizeInventory(raw.drivers);
+  const results = new Array(inventory.items.length);
+  let cursor = 0;
+  async function inspectWorker() {
+    for (;;) {
+      const index = cursor++;
+      if (index >= inventory.items.length) return;
+      const driver = inventory.items[index];
+      if (!driver.path) {
+        results[index] = DriverAudit.assess(driver, null);
+        continue;
+      }
+      try {
+        const before = await fsp.lstat(driver.path);
+        if (!before.isFile() || before.isSymbolicLink()) {
+          results[index] = DriverAudit.assess(driver, null);
+          continue;
+        }
+        const scan = await Scanner.inspect(driver.path, {
+          hash: true,
+          heur: true,
+          deepAudit: true,
+          returnAssessment: true,
+          maxHashBytes: Scanner.MAX_HASH_BYTES
+        });
+        const after = await fsp.lstat(driver.path);
+        if (!after.isFile() || after.isSymbolicLink() || before.size !== after.size ||
+            before.mtimeMs !== after.mtimeMs || before.ctimeMs !== after.ctimeMs) {
+          results[index] = {
+            ...DriverAudit.assess(driver, null),
+            explanation: 'The driver file changed during inspection. Retry the read-only audit; no action was taken.',
+            inspectionState: 'changed-during-inspection'
+          };
+          continue;
+        }
+        results[index] = DriverAudit.assess(driver, scan);
+      } catch (error) {
+        results[index] = {
+          ...DriverAudit.assess(driver, null),
+          inspectionError: String(error && error.message || error).slice(0, 300)
+        };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 3 }, () => inspectWorker()));
+  const sorted = DriverAudit.sortForReview(results);
+  return {
+    generatedAt: new Date().toISOString(),
+    inventorySource: 'Windows Win32_SystemDriver and Win32_PnPSignedDriver',
+    totalReported: Number.isFinite(Number(raw.totalReported)) ? Number(raw.totalReported) : inventory.totalReported,
+    returned: sorted.length,
+    truncated: inventory.truncated || Number(raw.totalReported || 0) > sorted.length,
+    items: sorted,
+    summary: DriverAudit.summarize(sorted, Number(raw.totalReported) || inventory.totalReported,
+      inventory.truncated || Number(raw.totalReported || 0) > sorted.length),
+    notes: [
+      'This audit inspects registered Windows driver service images (.sys) using local hashes, bounded PE inspection, and Windows catalog-aware signature status.',
+      'Valid signatures and known publishers do not exempt driver contents from inspection.',
+      'Unsigned, unfamiliar, old, or heuristic-flagged drivers are not automatically blocked, stopped, disabled, changed, or quarantined.',
+      'The scan is not proof of safety and does not replace Windows Code Integrity, Microsoft Defender, or the Microsoft vulnerable-driver blocklist.'
+    ]
+  };
 }
 
 async function defenderUpdate() {
@@ -567,4 +720,4 @@ ConvertTo-Json -InputObject @($rows.ToArray()) -Compress -Depth 3
   return normalizePrivacyRows(parseJsonOutput(result.out, []));
 }
 
-module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture };
+module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };
