@@ -14,7 +14,8 @@ const required = [
   'native-service/remove-service.ps1',
   'build/installer.nsh',
   'engine/nativeServiceClient.js',
-  'engine/platformSecurity.js'
+  'engine/platformSecurity.js',
+  'engine/driverAudit.js'
 ];
 for (const file of required) {
   const target = path.join(root, file);
