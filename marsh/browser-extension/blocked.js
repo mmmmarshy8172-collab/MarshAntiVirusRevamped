@@ -16,7 +16,7 @@ async function getBlockedSite() {
     const tab = await chrome.tabs.getCurrent();
     if (tab && Number.isInteger(tab.id)) {
       const result = await chrome.runtime.sendMessage({ type: 'get-blocked-host', tabId: tab.id });
-      if (result && typeof result.hostname === 'string' && result.hostname) return result.hostname;
+      if (result && typeof result.hostname === 'string' && result.hostname) return result;
     }
   } catch { /* Fall back to referrer for browsers without the tab context. */ }
   try {
@@ -26,7 +26,7 @@ async function getBlockedSite() {
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.hostname.toLowerCase();
     }
   } catch { /* No usable source was provided. */ }
-  return '';
+  return { hostname: '', source: '' };
 }
 
 function titleFor(category) {
@@ -82,8 +82,24 @@ async function assess(hostname) {
   }
 }
 
-getBlockedSite().then(blockedHost => {
+getBlockedSite().then(blockInfo => {
+  const blockedHost = typeof blockInfo === 'string' ? blockInfo : String(blockInfo.hostname || '');
   siteLabel.textContent = blockedHost || 'Blocked website (address unavailable)';
+  if (blockInfo && blockInfo.source === 'local-code-review') {
+    const subtitle = document.querySelector('.subtitle');
+    const detail = document.querySelector('.detail p');
+    if (subtitle) subtitle.textContent = 'Marsh independently blocked this page after local code and page-structure inspection.';
+    if (detail) {
+      const findings = Array.isArray(blockInfo.findings) ? blockInfo.findings.slice(0, 5).join(' ') : '';
+      detail.textContent = 'Local inspection score: ' + Number(blockInfo.score || 0) + '/100. ' + findings + ' This is a heuristic security decision, not proof that every page element is malicious.';
+    }
+    aiStatus.textContent = 'LOCAL CODE REVIEW';
+    aiCategory.textContent = 'Blocked by Marsh locally';
+    aiSummary.textContent = 'This block was triggered on your device by multiple independent suspicious page indicators. It did not require Groq or an external threat feed.';
+  } else {
+    const detail = document.querySelector('.detail p');
+    if (detail) detail.textContent = 'This domain matched Marsh’s verified threat-protection list. The connection was blocked to help keep your device and information safe.';
+  }
   assess(blockedHost);
 }).catch(() => {
   siteLabel.textContent = 'Blocked website (address unavailable)';
