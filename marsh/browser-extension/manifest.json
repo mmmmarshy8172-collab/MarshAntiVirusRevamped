@@ -37,5 +37,8 @@
         "<all_urls>"
       ]
     }
+  ],
+  "host_permissions": [
+    "https://marsh-update-hub.mmmmarshy8172.workers.dev/*"
   ]
 }
