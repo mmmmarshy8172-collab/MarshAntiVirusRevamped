@@ -70,6 +70,23 @@ jobs:
       - name: Build Windows installer
         run: npm run dist
 
+      - name: Validate native service installer and packaged resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'native-service/install-service.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) { $parseErrors | Format-List | Out-String | Write-Error }
+          $nativeResources = 'dist/win-unpacked/resources/native-service'
+          foreach ($required in @('MarshProtectionService.exe','MarshProtectionClient.exe','install-service.ps1','install-service.bat','remove-service.ps1')) {
+            if (-not (Test-Path (Join-Path $nativeResources $required))) { throw "The Windows installer payload is missing native service resource: $required" }
+          }
+          $nsis = Get-Content 'build/installer.nsh' -Raw
+          if (-not $nsis.Contains('!macro customInstall') -or -not $nsis.Contains('install-service.ps1') -or -not $nsis.Contains('ExecWait')) {
+            throw 'NSIS customInstall does not invoke the automatic native service installer.'
+          }
+
       - name: Package and verify browser extension
         shell: pwsh
         run: |
