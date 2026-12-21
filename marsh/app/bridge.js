@@ -337,6 +337,74 @@ async function refreshPlatformSecurity() {
 $('#platformPostureRefresh')?.addEventListener('click', refreshPlatformSecurity);
 refreshPlatformSecurity();
 
+function driverClassificationLabel(value) {
+  const labels = {
+    'known-malware-hash-match': 'Exact malware hash match — urgent review',
+    'heuristic-review': 'Static indicators — review required',
+    'signature-review': 'Signature not verified — review',
+    'not-assessed': 'File not inspected',
+    'no-known-indicators': 'No known indicators found'
+  };
+  return labels[value] || 'Unclassified — review';
+}
+async function refreshDriverAudit() {
+  const badge = $('#driverAuditBadge'), summary = $('#driverAuditSummary');
+  const list = $('#driverAuditList'), button = $('#driverAuditRefresh');
+  if (!badge || !summary || !list || !button) return;
+  button.disabled = true;
+  badge.textContent = 'Inspecting';
+  badge.className = 'pill wr';
+  summary.textContent = 'Collecting the Windows driver inventory, checking catalog-aware signature evidence, hashing driver files, and inspecting bounded PE metadata. No driver settings will be changed.';
+  list.replaceChildren();
+  try {
+    const report = await call('drivers:audit');
+    const counts = report.summary?.counts || {};
+    const total = Number(report.totalReported || report.returned || 0);
+    summary.textContent =
+      `Inspected ${Number(counts.inspected || 0)} of ${total} registered driver images. ` +
+      `${Number(counts.knownMalwareHashMatches || 0)} exact malware hash matches; ` +
+      `${Number(counts.heuristicReviews || 0)} heuristic reviews; ` +
+      `${Number(counts.signatureReviews || 0)} signature reviews; ` +
+      `${Number(counts.noKnownIndicators || 0)} with no known indicators. ` +
+      (report.truncated ? 'The inventory limit was reached; not every registered driver was included. ' : '') +
+      'This was a read-only assessment; Marsh made no driver changes.';
+    const items = Array.isArray(report.items) ? report.items : [];
+    if (!items.length) {
+      list.append(itemRow('info', 'No driver entries returned', 'Windows did not report any registered driver image paths for inspection.'));
+    }
+    for (const driver of items.slice(0, 80)) {
+      const details = [
+        driver.name,
+        driver.path,
+        driver.provider ? 'Provider: ' + driver.provider : '',
+        driver.signer ? 'PnP signer: ' + driver.signer : '',
+        driver.version ? 'Version: ' + driver.version : '',
+        driver.infName ? 'Package: ' + driver.infName : '',
+        'Windows signature status: ' + (driver.signatureStatus || 'Unavailable'),
+        driver.signerSubject ? 'Certificate subject: ' + driver.signerSubject : '',
+        driver.sha256 ? 'SHA-256: ' + driver.sha256 : '',
+        driver.reasons?.length ? 'Indicators: ' + driver.reasons.join('; ') : '',
+        driver.explanation || '',
+        driver.inspectionError ? 'Inspection error: ' + driver.inspectionError : ''
+      ].filter(Boolean).join(' · ');
+      list.append(itemRow('cpu',
+        (driver.displayName || driver.name || 'Unnamed driver') + ' — ' + driverClassificationLabel(driver.classification),
+        details));
+    }
+    if (items.length > 80) list.append(itemRow('info', 'Additional entries not displayed', `${items.length - 80} more driver records were inspected; the summary includes them.`));
+    badge.textContent = 'Read-only audit complete';
+    badge.className = counts.knownMalwareHashMatches || counts.heuristicReviews || counts.signatureReviews ? 'pill wr' : 'pill';
+  } catch (error) {
+    badge.textContent = 'Unavailable';
+    badge.className = 'pill bd';
+    summary.textContent = 'Driver inspection failed: ' + (error.message || String(error)) + '. No driver was changed.';
+    list.append(itemRow('alert', 'Inspection unavailable', 'Marsh did not take any action on Windows drivers.'));
+  } finally {
+    button.disabled = false;
+  }
+}
+$('#driverAuditRefresh')?.addEventListener('click', refreshDriverAudit);
+
 /* ---- tools ---- */
 const tool = n => $$('#toolgrid .card').find(c => c.querySelector('h2').textContent === n);
 const setTool = (n, text, label, f) => { const c = tool(n); if (!c) return; if (text) c.querySelector('p').textContent = text; const b = c.querySelector('button'); if (label) b.textContent = label; b.onclick = f; b.disabled = false; return c; };
