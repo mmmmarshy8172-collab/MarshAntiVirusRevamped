@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Marsh Web Protection",
   "version": "0.5.7",
-  "description": "Blocks domains only from Ed25519-signed Marsh threat definition bundles.",
+  "description": "Blocks domains from Ed25519-signed Marsh threat definitions and shows a Marsh-branded block page.",
   "permissions": [
     "declarativeNetRequest",
     "storage",
@@ -27,5 +27,15 @@
     "16": "icons/marsh-16.png",
     "48": "icons/marsh-48.png",
     "128": "icons/marsh-128.png"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "blocked.html"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
 }
