@@ -78,12 +78,14 @@ try {
     & (Join-Path $env:SystemRoot 'System32\icacls.exe') $clientExe /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' '*S-1-5-19:RX' '*S-1-5-32-545:RX' | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Could not apply protected permissions to the authenticated client executable.' }
 
-    Invoke-Sc -ScArguments @('create', $serviceName, 'binPath=', ('"' + $serviceExe + '"'), 'start=', 'auto', 'obj=', 'NT AUTHORITY\LocalService', 'DisplayName=', 'Marsh Protection Service')
+    # Keep the service disabled until its restrictive DACL is successfully installed.
+    Invoke-Sc -ScArguments @('create', $serviceName, 'binPath=', ('"' + $serviceExe + '"'), 'start=', 'disabled', 'obj=', 'NT AUTHORITY\LocalService', 'DisplayName=', 'Marsh Protection Service')
     # Only SYSTEM and Administrators may start, stop, reconfigure, or delete the service.
     # Authenticated users retain read-only status/config queries used by the desktop client.
     # This blocks ordinary unelevated processes from stopping Marsh through the Service Control Manager.
     $serviceSddl = 'D:(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCRC;;;AU)'
     Invoke-Sc -ScArguments @('sdset', $serviceName, $serviceSddl)
+    Invoke-Sc -ScArguments @('config', $serviceName, 'start=', 'auto')
     Invoke-Sc -ScArguments @('description', $serviceName, 'MarshAntiVirus read-only native verification and service IPC component')
     Invoke-Sc -ScArguments @('failure', $serviceName, 'reset=', '86400', 'actions=', 'restart/5000/restart/15000/restart/60000')
     Invoke-Sc -ScArguments @('failureflag', $serviceName, '1')
