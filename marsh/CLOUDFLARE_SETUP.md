@@ -8,7 +8,7 @@ This setup uses a Cloudflare Worker as a small authenticated download proxy for 
 - `/metadata/latest.json` reports the latest published GitHub Release and its approved assets.
 - `/source/<MarshAntiVirus-*.zip>` streams a source ZIP attached to the latest release.
 - `/releases/<MarshAntiVirus-*.exe|*.blockmap|*.yml|*.yaml|*.zip>` streams an installer or another approved release asset.
-- `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP, such as `MarshAntiVirus-Web-Protection-0.5.6.zip`.
+- `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP, such as `MarshAntiVirus-Web-Protection-0.5.7.zip`.
 
 ## A. Prepare GitHub
 
@@ -17,10 +17,10 @@ This setup uses a Cloudflare Worker as a small authenticated download proxy for 
 3. Give it **Contents: read-only** permission. Do not grant write, workflow, administration, or organization permissions.
 4. Copy the token once and keep it private. Do not paste it into ChatGPT, source files, the installer, GitHub, or release assets.
 5. When ready to publish, create a GitHub Release and attach reviewed files named with the `MarshAntiVirus-` prefix, for example:
-   - `MarshAntiVirus-0.5.6-Source.zip`
-   - `MarshAntiVirus-Setup-0.5.6.exe`
-   - `MarshAntiVirus-Web-Protection-0.5.6.zip` (the separately built Chrome/Edge extension package)
-   - `MarshAntiVirus-Setup-0.5.6.exe.blockmap` (only if your build creates one)
+   - `MarshAntiVirus-0.5.7-Source.zip`
+   - `MarshAntiVirus-Setup-0.5.7.exe`
+   - `MarshAntiVirus-Web-Protection-0.5.7.zip` (the separately built Chrome/Edge extension package)
+   - `MarshAntiVirus-Setup-0.5.7.exe.blockmap` (only if your build creates one)
 
 Do not attach private signing keys, API tokens, passwords, or user data. Review the ZIP contents before publishing.
 
@@ -52,8 +52,8 @@ Copy the exact `workers.dev` URL shown by Cloudflare. Do not guess the account s
 
 - `<NEW_WORKER_URL>/definitions/latest.json` — should show JSON with `format` equal to `marsh-definition-bundle-v1`.
 - `<NEW_WORKER_URL>/metadata/latest.json` — should show the latest published release tag and attached assets.
-- `<NEW_WORKER_URL>/source/MarshAntiVirus-0.5.6-Source.zip` — should download the source ZIP if that exact asset is attached to the latest release.
-- `<NEW_WORKER_URL>/releases/MarshAntiVirus-Setup-0.5.6.exe` — should download the installer if attached to that release.
+- `<NEW_WORKER_URL>/source/MarshAntiVirus-0.5.7-Source.zip` — should download the source ZIP if that exact asset is attached to the latest release.
+- `<NEW_WORKER_URL>/releases/MarshAntiVirus-Setup-0.5.7.exe` — should download the installer if attached to that release.
 
 If metadata or downloads return `503`, check that the `GITHUB_TOKEN` Worker secret exists. If they return `502`, check the token's repository selection and **Contents: read-only** permission. If a file returns `404`, check the exact asset name and confirm it is attached to a **published** release (not a draft or prerelease).
 
@@ -72,7 +72,7 @@ The current source defaults to your original live feed URL until you configure t
 - The Worker only distributes definitions. It never signs or modifies them. The upstream feed must return the exact signed JSON bundle.
 - The Worker has no public upload method. Publish assets through GitHub Releases using your authenticated account.
 - Hosting a ZIP or installer does not automatically install it. The current application has no complete in-app application auto-updater; releases are downloadable through the Worker only.
-- The browser extension is version 0.5.6 and blocks domains in a valid signed bundle. It refreshes the feed every 30 minutes and on browser startup/extension installation. It does not yet perform complete webpage-content phishing analysis.
+- The browser extension is version 0.5.7 and blocks domains in a valid signed bundle. It refreshes the feed every 30 minutes and on browser startup/extension installation. It does not yet perform complete webpage-content phishing analysis.
 - This is supplemental protection, not a certified antivirus replacement. Keep Microsoft Defender enabled.
 
 ## F. Signing-key warning
