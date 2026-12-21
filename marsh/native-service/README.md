@@ -32,11 +32,17 @@ Expected outputs:
 
 The top-level `build.bat` performs these steps before Electron packaging.
 
-## Install and test
+## End-user installation (no developer tools required)
 
-After building and installing the desktop app, open the app's `resources\native-service` folder. Right-click `install-service.bat` and run it as administrator. It copies the service and client to `%ProgramFiles%\MarshAntiVirus\Service`, applies read/execute-only permissions for LocalService and Users, registers the service as LocalService, configures restart recovery, starts it, then verifies it using the SCM-authenticated native client before reporting success.
+The distributed Windows x64 installer contains the Electron application (including its embedded Node.js runtime), the compiled native service and client, and the service setup scripts. The target PC does **not** need Node.js, npm, CMake, Visual Studio, or the Visual C++ Redistributable installed separately. The native service is built with the MSVC runtime linked statically; Windows PowerShell is a built-in Windows component used only by the elevated setup step.
 
-Then run the included `test-native-service.ps1` in an elevated PowerShell terminal to perform authenticated health and Authenticode smoke tests. Use `uninstall-service.bat` as administrator to remove only the service while keeping the desktop app. A true desktop-app uninstall runs the same protected cleanup script automatically; application updates preserve the service.
+Run the normal MarshAntiVirus installer and approve its Windows administrator prompt. Setup checks that every required native file is present, copies the service and client to `%ProgramFiles%\\MarshAntiVirus\\Service`, applies protected permissions, registers the service as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and verifies it using the authenticated native client. Setup stops with an error instead of reporting a complete installation if this required service setup or health check fails.
+
+For diagnostics only, an administrator can run `test-native-service.ps1` from the installed `resources\\native-service` folder. The standalone `install-service.bat` is a recovery/maintenance tool, not a normal installation step. A true desktop-app uninstall removes the service automatically; application updates preserve it.
+
+## Developer build prerequisites
+
+The source-build scripts require Node.js 22.12+, npm, CMake, and the Visual Studio C++ x64 toolchain. These are build-machine tools only; they are not prerequisites for someone installing the finished application. GitHub Actions supplies these tools to compile and package the release installer.
 
 ## Security boundaries
 
