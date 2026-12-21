@@ -1,7 +1,7 @@
 {
   "name": "marsh-antivirus",
   "productName": "MarshAntiVirus",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "MarshAntiVirus: supplemental Windows protection with native service foundation, signed threat intelligence and local security tools",
   "main": "main.js",
   "author": "Marsh",
@@ -88,6 +88,10 @@
         {
           "from": "native-service/remove-service.ps1",
           "to": "native-service/remove-service.ps1"
+        },
+        {
+          "from": "native-service/install-service.ps1",
+          "to": "native-service/install-service.ps1"
         }
       ]
     }
