@@ -65,6 +65,8 @@ async function refreshFeed() {
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Signed bundle URL must use HTTPS.');
   const permitted = await chrome.permissions.contains({ origins: [parsed.origin + '/*'] });
   if (!permitted) throw new Error('Grant the extension permission to access the signed bundle host.');
+  const siteAccess = await chrome.permissions.contains({ origins: ['http://*/*', 'https://*/*'] });
+  if (!siteAccess) throw new Error('Website access is restricted. Allow Marsh Web Protection on all HTTP and HTTPS sites so its warning page can appear.');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20000);
   try {
@@ -96,12 +98,13 @@ async function refreshFeed() {
     const rules = MarshRules.makeRules(payload.blockedDomains);
     const current = await chrome.declarativeNetRequest.getDynamicRules();
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map(rule => rule.id), addRules: rules });
-    const status = { ok: true, rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
+    const status = { ok: true, siteAccess: true, rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
     await chrome.storage.local.set({ marshStatus: status, highestSequence: payload.sequence, highestBundleDigest: bundleDigest });
     return status;
   } catch (error) {
     const currentRules = await chrome.declarativeNetRequest.getDynamicRules();
-    const status = { ok: false, rules: currentRules.length, navigationRules: currentRules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
+    const siteAccess = await chrome.permissions.contains({ origins: ['http://*/*', 'https://*/*'] }).catch(() => false);
+    const status = { ok: false, siteAccess, rules: currentRules.length, navigationRules: currentRules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
     await chrome.storage.local.set({ marshStatus: status });
     return status;
   } finally { clearTimeout(timer); }
@@ -131,8 +134,8 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message && message.type === 'refresh') { refreshFeed().then(sendResponse).catch(error => sendResponse({ ok: false, error: String(error.message || error) })); return true; }
   if (message && message.type === 'status') {
-    Promise.all([chrome.storage.local.get(['marshStatus', 'bundleUrl']), chrome.declarativeNetRequest.getDynamicRules()])
-      .then(([data, rules]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
+    Promise.all([chrome.storage.local.get(['marshStatus', 'bundleUrl']), chrome.declarativeNetRequest.getDynamicRules(), chrome.permissions.contains({ origins: ['http://*/*', 'https://*/*'] })])
+      .then(([data, rules, siteAccess]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), siteAccess, rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
       .catch(error => sendResponse({ ok: false, error: String(error.message || error) }));
     return true;
   }
