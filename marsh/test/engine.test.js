@@ -571,8 +571,10 @@ ok(nativeClient.includes('process.resourcesPath') && nativeClient.includes('Mars
 ok(fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8').includes('nativeServiceCard') && uiBridge.includes("call('native-service:status')"), 'Dashboard displays the actual native service connection state');
 
 const mainSourceForStartup = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-ok(mainSourceForStartup.includes('try {\n    await Q.init') && mainSourceForStartup.includes('Quarantine unavailable') &&
-  mainSourceForStartup.includes("H('quar:status'") && mainSourceForStartup.includes("}).catch(error => {\n  console.error('[MarshAntiVirus] Fatal startup error:'"),
+ok(/try\s*\{\s*await Q\.init\(/.test(mainSourceForStartup) &&
+  mainSourceForStartup.includes('Quarantine unavailable') &&
+  mainSourceForStartup.includes("H('quar:status'") &&
+  /\}\)\.catch\(error\s*=>\s*\{\s*console\.error\('\[MarshAntiVirus\] Fatal startup error:'/.test(mainSourceForStartup),
   'Quarantine key failures no longer prevent dashboard startup and fatal startup errors are handled');
 
 console.log(`\n${passed} checks passed`);
