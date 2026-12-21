@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.7 — Automatic native service installation and release alignment
+
+- The elevated per-machine NSIS installer now invokes a dedicated PowerShell service installer after extracting the protected Program Files resources.
+- The service installer validates its protected source path, applies restrictive service-directory ACLs, installs or replaces the LocalService service, configures restart recovery, starts it, and requires an authenticated 0.5.7 status handshake.
+- Setup reports a clear warning and retains the desktop app's existing PowerShell fallback if the native service cannot start; it does not silently claim native protection is active.
+- The normal uninstaller still removes the service, while application upgrades preserve and refresh it.
+- Bumped desktop, browser extension, native service/client metadata, and Windows installer artifacts to 0.5.7.
+
 ## 0.5.6
 
 - Updated Marsh Web Protection to extension version 0.5.6 and added a separately verified Chrome/Edge ZIP artifact to Windows CI.
