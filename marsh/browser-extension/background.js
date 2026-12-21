@@ -95,11 +95,12 @@ async function refreshFeed() {
     const rules = MarshRules.makeRules(payload.blockedDomains);
     const current = await chrome.declarativeNetRequest.getDynamicRules();
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map(rule => rule.id), addRules: rules });
-    const status = { ok: true, rules: rules.length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
+    const status = { ok: true, rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
     await chrome.storage.local.set({ marshStatus: status, highestSequence: payload.sequence, highestBundleDigest: bundleDigest });
     return status;
   } catch (error) {
-    const status = { ok: false, rules: (await chrome.declarativeNetRequest.getDynamicRules()).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
+    const currentRules = await chrome.declarativeNetRequest.getDynamicRules();
+    const status = { ok: false, rules: currentRules.length, navigationRules: currentRules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
     await chrome.storage.local.set({ marshStatus: status });
     return status;
   } finally { clearTimeout(timer); }
@@ -130,7 +131,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message && message.type === 'refresh') { refreshFeed().then(sendResponse).catch(error => sendResponse({ ok: false, error: String(error.message || error) })); return true; }
   if (message && message.type === 'status') {
     Promise.all([chrome.storage.local.get(['marshStatus', 'bundleUrl']), chrome.declarativeNetRequest.getDynamicRules()])
-      .then(([data, rules]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), rules: rules.length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
+      .then(([data, rules]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
       .catch(error => sendResponse({ ok: false, error: String(error.message || error) }));
     return true;
   }
