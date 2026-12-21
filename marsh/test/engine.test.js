@@ -18,6 +18,7 @@ const PE = require('../engine/pe');
 const Archives = require('../engine/archives');
 const ProcessSignals = require('../engine/processSignals');
 const NativeService = require('../engine/nativeServiceClient');
+const PlatformSecurity = require('../engine/platformSecurity');
 const { EventEmitter } = require('events');
 const MarshRules = require('../browser-extension/rules');
 const zlib = require('zlib');
@@ -48,6 +49,40 @@ let passed = 0;
 const ok = (condition, message) => { assert(condition, message); passed++; console.log('  ok  ' + message); };
 
 (async () => {
+  const postureEnabled = PlatformSecurity.normalize({
+    secureBoot: true,
+    tpmPresent: true,
+    tpmReady: true,
+    vbsStatus: 2,
+    hvciConfigured: [2],
+    hvciRunning: [2, 5],
+    vulnerableDriverBlocklist: null,
+    controlledFolderAccess: 1,
+    defender: { serviceEnabled: true, antivirusEnabled: true, realTimeProtectionEnabled: true, tamperProtected: true }
+  });
+  ok(postureEnabled.secureBoot === 'enabled' && postureEnabled.tpm.present === 'enabled' && postureEnabled.tpm.ready === 'enabled',
+    'Platform posture correctly reports Secure Boot and TPM evidence');
+  ok(postureEnabled.vbs === 'running' && postureEnabled.hvci === 'running' && postureEnabled.kernelStackProtection === 'running',
+    'Platform posture distinguishes running VBS, HVCI and kernel stack protection');
+  ok(postureEnabled.vulnerableDriverBlocklist === 'enabled-by-hvci' && postureEnabled.controlledFolderAccess === 'enabled',
+    'Platform posture recognizes HVCI-backed driver blocklist enforcement and Controlled Folder Access');
+  ok(postureEnabled.defender.realtime === 'enabled' && postureEnabled.defender.tamperProtection === 'enabled',
+    'Platform posture reports Defender real-time and Tamper Protection states');
+  ok(postureEnabled.marsh.minifilter === 'not-included-in-this-build' && postureEnabled.marsh.elam === 'not-installed' && postureEnabled.marsh.ppl === 'not-registered',
+    'Platform posture never claims that Marsh kernel, ELAM or PPL components are installed');
+  const postureUnknown = PlatformSecurity.normalize({});
+  ok(postureUnknown.secureBoot === 'unknown' && postureUnknown.vbs === 'unknown' &&
+    postureUnknown.hvci === 'unknown' && postureUnknown.controlledFolderAccess === 'unknown',
+    'Missing Windows security evidence remains unknown instead of being misreported as disabled or enabled');
+  const postureDisabled = PlatformSecurity.normalize({
+    secureBoot: false, tpmPresent: false, vbsStatus: 0, hvciConfigured: [], hvciRunning: [],
+    vulnerableDriverBlocklist: 0, controlledFolderAccess: 0
+  });
+  ok(postureDisabled.secureBoot === 'disabled' && postureDisabled.tpm.present === 'disabled' &&
+    postureDisabled.hvci === 'not-configured' && postureDisabled.vulnerableDriverBlocklist === 'disabled' &&
+    postureDisabled.controlledFolderAccess === 'disabled',
+    'Platform posture distinguishes explicitly disabled protections from unavailable evidence');
+
   // Native service protocol tests use a deterministic fake pipe; live Windows integration is covered by test-native-service.ps1.
   const nativeFile = write('native-service/signed-test.exe', 'test bytes');
   const encodedNativePath = NativeService.encodeFilePath(nativeFile);
@@ -60,9 +95,9 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
       return { pid: 1234, args };
     };
   }
-  const nativeStatusClient = NativeService.createNativeServiceClient({ platform: 'win32', clientPath: 'MarshProtectionClient.exe', execFileImpl: fakeExec('{"ok":true,"service":"MarshProtectionService","version":"0.5.10","state":"running","capabilities":["named-pipe","winverifytrust-authenticode","read-only-ipc"]}') });
+  const nativeStatusClient = NativeService.createNativeServiceClient({ platform: 'win32', clientPath: 'MarshProtectionClient.exe', execFileImpl: fakeExec('{"ok":true,"service":"MarshProtectionService","version":"0.5.11","state":"running","capabilities":["named-pipe","winverifytrust-authenticode","read-only-ipc"]}') });
   const nativeStatus = await nativeStatusClient.status();
-  ok(nativeStatus.available && nativeStatus.running && nativeStatus.version === '0.5.10', 'Native service client parses and validates the SCM-authenticated service handshake');
+  ok(nativeStatus.available && nativeStatus.running && nativeStatus.version === '0.5.11', 'Native service client parses and validates the SCM-authenticated service handshake');
   const nativeVerifyClient = NativeService.createNativeServiceClient({ platform: 'win32', clientPath: 'MarshProtectionClient.exe', execFileImpl: fakeExec('{"ok":true,"status":"Valid","thumbprint":"ab cd 12","subject":"Marsh Test Publisher","trustStatus":0,"method":"WinVerifyTrust","revocationPolicy":"cached-chain-excluding-root"}') });
   const nativeVerification = await nativeVerifyClient.verifyAuthenticode(nativeFile);
   ok(nativeVerification.available && nativeVerification.status === 'Valid' && nativeVerification.thumbprint === 'ABCD12' && nativeVerification.verificationMethod === 'WinVerifyTrust', 'Native Authenticode response is normalized without treating a valid signature as a publisher allowlist match');
@@ -214,7 +249,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     { pid: 41, parentPid: 40, name: 'cmd.exe', commandLine: 'cmd.exe' }
   ]).length === 0, 'Malformed cyclic process ancestry is bounded and does not create a trusted-app match');
   const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
-  ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.10', 'Browser extension version matches the desktop package release version 0.5.10');
+  ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.11', 'Browser extension version matches the desktop package release version 0.5.11');
   ok(navigationExtensionManifest.host_permissions.includes('http://*/*') && navigationExtensionManifest.host_permissions.includes('https://*/*') && !navigationExtensionManifest.optional_host_permissions, 'Browser extension requests the HTTP/HTTPS host access required for warning-page redirects');
   ok(MarshRules.normalizeDomains(['Example.COM.'])[0] === 'example.com', 'Browser extension normalizes valid trailing-dot domains like the desktop verifier');
   ok(MarshRules.normalizeThumbprints(['aa '.repeat(20)])[0] === 'AA'.repeat(20), 'Browser extension normalizes certificate thumbprints consistently');
@@ -501,7 +536,7 @@ ok(
 const uiHtml = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
 const uiBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-ok(pkg.version === '0.5.10', 'Release package uses version 0.5.10');
+ok(pkg.version === '0.5.11', 'Release package uses version 0.5.11');
 ok(pkg.devDependencies['electron-builder'] === '27.0.0-alpha.18' && pkg.overrides['electron-winstaller'] === '5.4.4' && pkg.overrides['@electron/rebuild']['node-gyp'] === '^13.2.0', 'Build toolchain uses the patched prerelease dependency set');
 ok(Array.isArray(pkg.build.fileOptions.files) && Array.isArray(pkg.build.fileOptions.extraResources) && !Object.hasOwn(pkg.build, 'files') && !Object.hasOwn(pkg.build, 'extraResources'), 'Electron Builder v27 fileOptions migration is complete');
 ok(pkg.scripts.audit.includes('--audit-level=moderate'), 'Dependency audit gate blocks moderate and higher advisories');
@@ -573,6 +608,20 @@ ok(uiBridge.includes("button.disabled = true") && uiBridge.includes("b.disabled 
     ok(mainText.includes(`H('${channel}'`), `Main process implements ${channel}`);
   }
 
+const postureMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const posturePreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
+const postureBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+const postureHtml = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+const postureTools = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
+const postureRoutine = (postureTools.match(/async function securityPosture\\(\\) \\{[\\s\\S]*?\\n\\}/) || [])[0] || '';
+ok(postureMain.includes("H('security:posture', () => T.securityPosture())") &&
+  posturePreload.includes("'security:posture'") && postureBridge.includes("call('security:posture')") &&
+  postureHtml.includes('platformSecurityCard'),
+  'Windows security posture is connected through the main process, restricted preload, and Protection UI');
+ok(postureRoutine.includes('Confirm-SecureBootUEFI') && postureRoutine.includes('Win32_DeviceGuard') &&
+  postureRoutine.includes('Get-MpComputerStatus') && !/Set-MpPreference|reg\\s+add|bcdedit/i.test(postureRoutine),
+  'Windows posture assessment reads platform controls without changing boot, Defender or registry settings');
+
 const nativeSource = fs.readFileSync(path.join(__dirname, '../native-service/src/service.cpp'), 'utf8');
 const nativeCmake = fs.readFileSync(path.join(__dirname, '../native-service/CMakeLists.txt'), 'utf8');
 const nativePreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
@@ -597,7 +646,7 @@ const uninstallScript = fs.readFileSync(path.join(__dirname, '../native-service/
 const uninstallerHook = fs.readFileSync(path.join(__dirname, '../build/installer.nsh'), 'utf8');
 const removeServiceScript = fs.readFileSync(path.join(__dirname, '../native-service/remove-service.ps1'), 'utf8');
 const installServiceScript = fs.readFileSync(path.join(__dirname, '../native-service/install-service.ps1'), 'utf8');
-ok(installServiceScript.includes('EXPECTED_SOURCE') && installServiceScript.includes('ProgramW6432') && installServiceScript.includes('MarshProtectionService') && installServiceScript.includes('NT AUTHORITY\\LocalService') && installServiceScript.includes('--status') && installServiceScript.includes("$status.version -ne '0.5.10'") && installServiceScript.includes("'binPath='") && installServiceScript.includes("'obj='") && installServiceScript.includes("'start='"), 'Installer service script restricts binaries to Program Files and requires an authenticated 0.5.10 LocalService health check');
+ok(installServiceScript.includes('EXPECTED_SOURCE') && installServiceScript.includes('ProgramW6432') && installServiceScript.includes('MarshProtectionService') && installServiceScript.includes('NT AUTHORITY\\LocalService') && installServiceScript.includes('--status') && installServiceScript.includes("$status.version -ne '0.5.11'") && installServiceScript.includes("'binPath='") && installServiceScript.includes("'obj='") && installServiceScript.includes("'start='"), 'Installer service script restricts binaries to Program Files and requires an authenticated 0.5.11 LocalService health check');
 ok(uninstallerHook.includes('customInstall') && uninstallerHook.includes('install-service.ps1') && uninstallerHook.includes('ExecWait') && uninstallerHook.includes('$INSTDIR') && uninstallerHook.includes('resources') && uninstallerHook.includes('native-service'), 'NSIS setup invokes the elevated native service installer after extracting protected resources');
 
 ok(installScript.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resources\\native-service') && installScript.includes('MAV_CLIENT') && installScript.includes('--status') && installScript.includes('SERVICE_DELETED'), 'Elevated native service installation is restricted to protected Program Files binaries and requires an authenticated health handshake');
