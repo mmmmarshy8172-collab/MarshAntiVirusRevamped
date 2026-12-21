@@ -8,7 +8,8 @@
   const THUMB = /^[a-f0-9]{40,128}$/i;
   // Explicitly include main_frame so signed domains are blocked on direct
   // navigation as well as embedded and other network requests.
-  // Use the DNR block action: unlike redirect, it does not require host access.
+  // Redirects require host access to the requested website; the manifest
+  // requests that access so Marsh can show its branded warning/AI page.
   const BLOCKED_RESOURCE_TYPES = Object.freeze([
     'main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font',
     'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'
@@ -49,10 +50,10 @@
     return normalized.map((domain, index) => ({
       id: index + 1,
       priority: 1,
-      // DNR block rules work with the declarativeNetRequest permission alone.
-      // Redirect rules require host access for each requested host, which this
-      // extension intentionally does not request for every website.
-      action: { type: 'block' },
+      // Redirect top-level visits to the packaged Marsh warning page.
+      // The manifest requests HTTP/HTTPS host access so this redirect is
+      // authorized for every website covered by the signed definitions.
+      action: { type: 'redirect', redirect: { extensionPath: '/blocked.html' } },
       condition: { requestDomains: [domain], resourceTypes: [...BLOCKED_RESOURCE_TYPES] }
     }));
   }
