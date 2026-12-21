@@ -70,10 +70,36 @@ jobs:
       - name: Build Windows installer
         run: npm run dist
 
+      - name: Package and verify browser extension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content 'browser-extension/manifest.json' -Raw | ConvertFrom-Json
+          if ($manifest.version -ne '0.5.6') { throw "Browser extension version is $($manifest.version), expected 0.5.6." }
+          $archive = Join-Path (Resolve-Path 'dist') 'MarshAntiVirus-Web-Protection-0.5.6.zip'
+          if (Test-Path $archive) { Remove-Item -LiteralPath $archive -Force }
+          Compress-Archive -Path 'browser-extension/*' -DestinationPath $archive -CompressionLevel Optimal
+          $verify = Join-Path $env:RUNNER_TEMP 'marsh-extension-verify'
+          if (Test-Path $verify) { Remove-Item -LiteralPath $verify -Recurse -Force }
+          Expand-Archive -LiteralPath $archive -DestinationPath $verify
+          $verifiedManifest = Get-Content (Join-Path $verify 'manifest.json') -Raw | ConvertFrom-Json
+          if ($verifiedManifest.version -ne '0.5.6') { throw 'Packaged browser extension manifest verification failed.' }
+          foreach ($required in @('background.js','rules.js','popup.html','popup.js','popup.css','trusted-definition-key.pem','icons/marsh-16.png','icons/marsh-48.png','icons/marsh-128.png')) {
+            if (-not (Test-Path (Join-Path $verify $required))) { throw "Browser extension package is missing $required." }
+          }
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: MarshAntiVirus-Setup-0.5.6-windows-x64
           path: marsh/dist/MarshAntiVirus-Setup-0.5.6.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload browser extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarshAntiVirus-Web-Protection-0.5.6
+          path: marsh/dist/MarshAntiVirus-Web-Protection-0.5.6.zip
           if-no-files-found: error
           retention-days: 14
