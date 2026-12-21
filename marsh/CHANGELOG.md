@@ -2,6 +2,10 @@
 
 ## 0.5.6
 
+- Updated Marsh Web Protection to extension version 0.5.6 and added a separately verified Chrome/Edge ZIP artifact to Windows CI.
+- Fixed browser-side trailing-dot domain normalization and certificate-thumbprint whitespace normalization so its canonical signed payload matches the desktop verifier.
+- Aligned browser signed-definition refresh to every 30 minutes and added regression checks for extension/desktop version parity, normalization, rule coverage, and refresh timing.
+
 - Fixed interactive-user native service authentication by removing the additional process-object query that can be denied for a LocalService process.
 - The client now binds the connected named-pipe server PID to the running SCM service PID, requires a dedicated own-process service, verifies the LocalService account and requires the registered executable path to be the protected Program Files location.
 - Added Windows VERSIONINFO resources to the service and client; file properties now identify version 0.5.6.
