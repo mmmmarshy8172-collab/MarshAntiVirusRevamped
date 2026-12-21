@@ -16,8 +16,9 @@ Marsh Web Protection is the Chrome/Edge Manifest V3 companion extension. It veri
 - Signed definitions refresh at installation, browser startup, and every **30 minutes**.
 - Only HTTPS feed URLs are accepted. Ed25519 signature, pinned key ID, validity-window, sequence anti-rollback, and same-sequence consistency checks are enforced.
 - Up to **5,000** signed-domain rules cover top-level navigation, subframes and supported request types.
-- Local page analysis inspects bounded DOM metadata and inline script text in the page's main frame. It never reads form values, passwords, cookies, or page text outside the indicators it needs; it does not upload page contents.
-- Page-analysis results are heuristic warnings. They do not automatically block a page, because common web frameworks and legitimate login pages can trigger some indicators.
+- Local page analysis inspects bounded DOM metadata and inline script text in the page's main frame. It never reads form values, passwords, cookies, or general page text; it does not upload page contents.
+- Multiple independent high-confidence indicators (score 85/100 or higher across at least two evidence categories) trigger an automatic local block page. This decision runs in the extension and does not depend on Groq or remote threat feeds. Lower-confidence findings show a warning instead.
+- The local score is a heuristic, not proof of maliciousness. The multi-signal threshold is deliberately conservative to reduce false positives; a site may still be missed or occasionally blocked incorrectly.
 - The extension cannot inspect every external script response, decrypted network response body, browser process memory, or downloaded file bytes. It is not a substitute for desktop file scanning, Windows Defender, or a system-wide pre-execution file filter.
 - The blocked page's optional Groq hostname explanation receives only the hostname, never page contents, paths, query strings or credentials. Its output remains advisory.
 
