@@ -343,6 +343,9 @@ function driverClassificationLabel(value) {
     'heuristic-review': 'Static indicators — review required',
     'signature-review': 'Signature not verified — review',
     'not-assessed': 'File not inspected',
+    'incomplete-inspection': 'Incomplete inspection — review',
+    'structure-review': 'Driver image structure — review',
+    'low-confidence-indicators': 'Low-confidence indicators — informational',
     'no-known-indicators': 'No known indicators found'
   };
   return labels[value] || 'Unclassified — review';
@@ -365,6 +368,9 @@ async function refreshDriverAudit() {
       `${Number(counts.knownMalwareHashMatches || 0)} exact malware hash matches; ` +
       `${Number(counts.heuristicReviews || 0)} heuristic reviews; ` +
       `${Number(counts.signatureReviews || 0)} signature reviews; ` +
+      `${Number(counts.incompleteInspections || 0)} incomplete inspections; ` +
+      `${Number(counts.structureReviews || 0)} structure reviews; ` +
+      `${Number(counts.lowConfidenceIndicators || 0)} low-confidence indicators; ` +
       `${Number(counts.noKnownIndicators || 0)} with no known indicators. ` +
       (report.truncated ? 'The inventory limit was reached; not every registered driver was included. ' : '') +
       'This was a read-only assessment; Marsh made no driver changes.';
