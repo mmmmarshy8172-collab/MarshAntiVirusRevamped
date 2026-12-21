@@ -4,11 +4,13 @@ MarshAntiVirus is a supplemental Windows security application with a Liquid Glas
 
 **It is not a replacement for Microsoft Defender.** The native service introduced in 0.5.2 provides read-only health and Authenticode verification only. File scanning, quarantine, and best-effort directory monitoring still run in the Electron main process and stop when the desktop app exits.
 
-## Cloudflare update hosting
+## Cloudflare update hosting and application updates
 
-See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) for the included R2 + Worker update hub. It keeps your existing live signed-definition Worker as the upstream source, and uses a private R2 bucket to serve source ZIPs and release installers through one HTTPS Worker URL. The R2 bucket remains private; the Worker has read-only routes.
+See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) and [`cloudflare-update-hub/README.md`](cloudflare-update-hub/README.md) for the GitHub Releases-backed Cloudflare Worker. It proxies the existing signed-definition feed and can stream approved assets from the latest published GitHub Release in the private repository. No R2 bucket is required.
 
-This is a source/build package, not a compiled Windows installer. On Windows, run `build.bat` to compile the native service and build the installer. The Cloudflare hub can host source ZIPs and installers, but this version does not yet automatically install app releases.
+**Important: MarshAntiVirus 0.5.6 does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.6, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
+
+The Windows CI workflow currently builds and uploads a temporary Actions artifact; it does not publish a GitHub Release automatically. A release must be published separately with reviewed assets attached. This source/build package is not itself a compiled Windows installer.
 
 The browser extension blocks domains in valid signed definitions. It does not yet perform full webpage phishing-content analysis. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
 
