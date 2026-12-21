@@ -14,6 +14,7 @@ function numberList(value) {
 }
 
 function enumState(value, mapping) {
+  if (value === null || value === undefined || value === '') return 'unknown';
   const n = Number(value);
   return Number.isInteger(n) && Object.hasOwn(mapping, n) ? mapping[n] : 'unknown';
 }
