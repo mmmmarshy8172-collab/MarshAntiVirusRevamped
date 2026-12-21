@@ -1,6 +1,7 @@
 'use strict';
 const DEFAULT_SIGNED_FEED_URL = 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/';
 const $ = id => document.getElementById(id);
+$('version').textContent = `v${chrome.runtime.getManifest().version}`;
 function render(status) {
   $('domains').textContent = Number(status.rules || 0).toLocaleString();
   $('navigationRules').textContent = Number(status.navigationRules || 0).toLocaleString();
