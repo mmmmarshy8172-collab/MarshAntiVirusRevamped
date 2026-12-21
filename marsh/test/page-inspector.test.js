@@ -7,6 +7,11 @@ const suspiciousScript = Inspector.analyze({ pageUrl: 'https://news.example.test
 assert(suspiciousScript.score >= 55);
 assert.strictEqual(suspiciousScript.risk, 'review'); assert(suspiciousScript.findings.some(x => /encoded content/.test(x)));
 const credentialExfil = Inspector.analyze({ pageUrl: 'https://login.example.test/', scripts: [], forms: [{ action: 'http://collector.invalid/submit', passwordFields: 1, hiddenPasswordFields: 1 }], frames: [{ src: 'https://frame.invalid/', hidden: true, sandbox: false }] });
-assert(credentialExfil.score >= 65); assert(credentialExfil.findings.some(x => /unencrypted HTTP/.test(x)));
+assert(credentialExfil.score >= 85);
+assert.strictEqual(credentialExfil.risk, 'block');
+assert(credentialExfil.independentSignals >= 2);
+assert(credentialExfil.findings.some(x => /unencrypted HTTP/.test(x)));
+const singleCategoryScript = Inspector.analyze({ pageUrl: 'https://news.example.test/', scripts: [{ src: 'data:text/javascript,alert(1)', text: 'const p=atob("YQ==");eval(p);' }], forms: [], frames: [] });
+assert.strictEqual(singleCategoryScript.risk, 'high', 'one evidence category must not auto-block by itself');
 assert.strictEqual(Inspector.MAX_SCRIPT_CHARS, 1024 * 1024);
 console.log('Browser page-inspector tests passed (synthetic snapshots only).');
