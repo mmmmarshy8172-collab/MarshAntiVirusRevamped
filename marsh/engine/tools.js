@@ -268,10 +268,35 @@ async function readDomains(listFile) {
   return domains;
 }
 async function replaceFile(file, contents) {
-  const temp = file + '.marsh-tmp-' + process.pid;
+  const suffix = process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  const temp = file + '.marsh-tmp-' + suffix;
   try {
     await fsp.writeFile(temp, contents, { encoding: 'utf8', flag: 'wx' });
-    await fsp.rename(temp, file);
+    if (WIN) {
+      // Node's rename can surface EPERM when replacing a protected, existing
+      // Windows system file. Use .NET File.Replace (the Windows ReplaceFile API)
+      // so the destination's ACL is retained and a same-directory backup exists
+      // until replacement has completed. This still requires the caller to have
+      // legitimate write/delete rights; it does not weaken the hosts-file ACL.
+      const backup = file + '.marsh-backup-' + suffix;
+      const script = [
+        "$ErrorActionPreference = 'Stop'",
+        '$source = ' + psQuote(temp),
+        '$destination = ' + psQuote(file),
+        '$backup = ' + psQuote(backup),
+        'if (-not [System.IO.File]::Exists($source)) { throw "Temporary hosts file is missing." }',
+        'if (-not [System.IO.File]::Exists($destination)) { throw "Original hosts file is missing; refusing an unbacked replacement." }',
+        '[System.IO.File]::Replace($source, $destination, $backup, $true)',
+        'if ([System.IO.File]::Exists($backup)) { [System.IO.File]::Delete($backup) }'
+      ].join('; ');
+      const result = await runPowerShell(script, 20000);
+      if (!result.ok) {
+        const detail = String(result.err || result.out || 'Windows ReplaceFile operation failed.').slice(0, 400);
+        throw new Error('Windows could not safely replace the hosts file. Run the app elevated and check Windows security/hosts-file permissions. ' + detail);
+      }
+    } else {
+      await fsp.rename(temp, file);
+    }
   } catch (error) {
     await fsp.unlink(temp).catch(() => {});
     throw error;
