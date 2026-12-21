@@ -152,6 +152,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MarshAntiVirus-Web-Protection
-          path: marsh/dist/MarshAntiVirus-Web-Protection.zip
+          path: marsh/dist/MarshAntiVirus-Web-Protection-*.zip
           if-no-files-found: error
           retention-days: 14
