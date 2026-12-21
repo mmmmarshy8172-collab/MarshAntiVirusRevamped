@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Website blocked · Marsh Web Protection</title>
+  <link rel="stylesheet" href="blocked.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="brand">
+      <img src="icons/marsh-128.png" alt="">
+      <span>MARSH <small>WEB PROTECTION</small></span>
+    </header>
+    <section class="panel" aria-labelledby="heading">
+      <div class="shield" aria-hidden="true">!</div>
+      <p class="eyebrow">PROTECTION ACTIVE</p>
+      <h1 id="heading">Website blocked</h1>
+      <p class="lead">Marsh stopped this page from opening.</p>
+      <div class="reason">
+        <strong>Why was this blocked?</strong>
+        <p>This website matches a domain in Marsh’s verified, digitally signed threat list. The page was blocked to help protect your device and information.</p>
+      </div>
+      <p class="status"><span></span> Connection blocked by Marsh Web Protection</p>
+      <button id="back" type="button">Go back to safety</button>
+      <p class="footnote">If you believe this is a mistake, check for a protection-list update or contact the person who manages this device. Do not continue to the blocked site unless its safety has been independently verified.</p>
+    </section>
+    <footer>MarshAntiVirus · Browser protection</footer>
+  </main>
+  <script src="blocked.js"></script>
+</body>
+</html>
