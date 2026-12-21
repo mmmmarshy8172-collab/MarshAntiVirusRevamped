@@ -158,8 +158,8 @@ async function assessSite(request, env) {
   if (declaredLength > 2048) return response(JSON.stringify({ ok: false, error: 'Request is too large.' }), 413, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   let body;
   try { body = await request.json(); } catch { return response(JSON.stringify({ ok: false, error: 'Request must contain valid JSON.' }), 400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); }
-  const hostname = String(body?.hostname || '').trim().toLowerCase().replace(/\\.$/, '');
-  if (hostname.length > 253 || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))+$/i.test(hostname)) {
+  const hostname = String(body?.hostname || '').trim().toLowerCase().replace(/\.$/, '');
+  if (hostname.length > 253 || !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))+$/i.test(hostname)) {
     return response(JSON.stringify({ ok: false, error: 'A valid public website hostname is required.' }), 400, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   }
 
