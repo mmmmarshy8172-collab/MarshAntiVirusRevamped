@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $serviceName = 'MarshProtectionService'
 $programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
-$expectedSource = [IO.Path]::GetFullPath((Join-Path $programFiles 'MarshAntiVirus\resources\native-service'))
+$EXPECTED_SOURCE = [IO.Path]::GetFullPath((Join-Path $programFiles 'MarshAntiVirus\resources\native-service'))
 $actualSource = [IO.Path]::GetFullPath((Split-Path -LiteralPath $PSCommandPath -Parent))
 $serviceDirectory = Join-Path $programFiles 'MarshAntiVirus\Service'
 $serviceExe = Join-Path $serviceDirectory 'MarshProtectionService.exe'
@@ -21,7 +21,7 @@ try {
     if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         throw 'Administrator privileges are required. Run the MarshAntiVirus installer using its normal UAC prompt.'
     }
-    if (-not [string]::Equals($actualSource, $expectedSource, [StringComparison]::OrdinalIgnoreCase)) {
+    if (-not [string]::Equals($actualSource, $EXPECTED_SOURCE, [StringComparison]::OrdinalIgnoreCase)) {
         throw "Refusing to install service binaries from an untrusted location: $actualSource"
     }
 
