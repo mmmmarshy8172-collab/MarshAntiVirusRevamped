@@ -40,7 +40,7 @@ function titleFor(category) {
   })[category] || 'Not enough information';
 }
 
-async function assess(hostname) {
+async function assess(hostname, localBlock = false) {
   if (!hostname) {
     aiStatus.textContent = 'NOT AVAILABLE';
     aiCategory.textContent = 'Website address unavailable';
@@ -78,7 +78,7 @@ async function assess(hostname) {
   } catch {
     aiStatus.textContent = 'AI UNAVAILABLE';
     aiCategory.textContent = 'Marsh protection is still active';
-    aiSummary.textContent = 'The AI explanation could not be loaded. This does not change the block: the website remains blocked by Marsh’s signed protection list.';
+    aiSummary.textContent = localBlock ? 'The optional AI explanation is unavailable. Marsh’s independent local code-review block remains in effect.' : 'The AI explanation could not be loaded. This does not change the block: the website remains blocked by Marsh’s signed protection list.';
   }
 }
 
@@ -101,7 +101,7 @@ getBlockedSite().then(blockInfo => {
     const detail = document.querySelector('.detail p');
     if (detail) detail.textContent = 'This domain matched Marsh’s verified threat-protection list. The connection was blocked to help keep your device and information safe.';
   }
-  assess(blockedHost);
+  assess(blockedHost, Boolean(blockInfo && blockInfo.source === 'local-code-review'));
 }).catch(() => {
   siteLabel.textContent = 'Blocked website (address unavailable)';
   assess('');
