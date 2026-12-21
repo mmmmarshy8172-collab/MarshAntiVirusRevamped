@@ -22,8 +22,8 @@ function enumState(value, mapping) {
 function serviceState(id, configured, running, known, auditId = null) {
   if (running.includes(id)) return 'running';
   if (auditId !== null && running.includes(auditId)) return 'audit';
-  if (configured.includes(id)) return 'configured-not-running';
   if (auditId !== null && configured.includes(auditId)) return 'audit-configured-not-running';
+  if (configured.includes(id)) return 'configured-not-running';
   return known ? 'not-configured' : 'unknown';
 }
 
