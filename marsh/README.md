@@ -82,7 +82,7 @@ The browser extension is packaged separately from the Windows installer. Downloa
 
 1. Generate and pin your own definition key as described above.
 2. Double-click `build.bat` from the `marsh` folder.
-3. The script compiles `MarshProtectionService.exe` and `MarshProtectionClient.exe`, installs dependencies, writes `package-lock.json` if missing, runs `npm audit --audit-level=high`, runs `npm test`, runs `npm run check`, and packages the x64 NSIS installer.
+3. The script compiles `MarshProtectionService.exe` and `MarshProtectionClient.exe`, installs dependencies, writes `package-lock.json` if missing, runs `npm audit --audit-level=moderate`, runs `npm test`, runs `npm run check`, and packages the x64 NSIS installer.
 4. The expected output is `dist\MarshAntiVirus-Setup-0.5.7.exe`.
 
 The first dependency install needs internet access. Keep the generated `package-lock.json` with your release source and use `npm ci` for later reproducible builds. A high/critical audit finding or registry failure stops the release build; do not bypass it for public distribution.
@@ -117,9 +117,9 @@ npm test
 npm run check
 ```
 
-The current regression suite has 150 checks. It tests the JavaScript engine, Electron safeStorage API compatibility, signed-definition handling, quarantine recovery and key rotation, bridge allowlists, native client protocol normalization, and static properties of the C++ service source. It does **not** compile or run the Windows service. The included PowerShell smoke test must be run on each actual Windows device.
+The regression suite tests the JavaScript engine, Electron safeStorage API compatibility, signed-definition handling, quarantine recovery and key rotation, bridge allowlists, native client protocol normalization, installer script contracts, and static properties of the C++ service source. Windows CI separately compiles the native C++ binaries and builds the NSIS installer, then checks that the service installer script and both native executables are present in the packaged resources. CI does not execute the installer or prove that the service starts on every target PC; the included PowerShell smoke test must still be run on each actual Windows device.
 
-The service source has not yet been compiled in this non-Windows environment. No installer has been produced here. The installer and service binaries are unsigned unless you configure and use a legitimate Authenticode release certificate. A test pass is not a malware detection benchmark or security certification.
+Windows CI compiles the native service and client and creates an unsigned NSIS installer. The service and installer binaries are unsigned unless you configure and use a legitimate Authenticode release certificate. A successful CI build does not replace live service startup testing on the target Windows devices, a malware detection benchmark, or an independent security review.
 
 ## Still outstanding
 
