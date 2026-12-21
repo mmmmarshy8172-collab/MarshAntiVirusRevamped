@@ -1,3 +1,9 @@
+## 0.5.10 — Desktop release update detection
+
+- Ensure the desktop release-checking code is included in the next installable release; the published 0.5.9 tag was built without it.
+- Keep update checks independent from signed threat-definition refreshes and compare the published stable GitHub release against the installed Electron app version.
+- Updates remain user-reviewed; the app does not silently download or install a release.
+
 ## 0.5.9 — Browser warning-page blocking permissions
 
 - Fixed signed browser-domain rules so redirects to the Marsh-branded warning page are authorized for HTTP and HTTPS sites.
