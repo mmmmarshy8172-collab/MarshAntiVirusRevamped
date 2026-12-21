@@ -57,7 +57,9 @@ function assess(driver, scan) {
   const fileInspected = !!(scan && typeof scan === 'object');
   const signatureStatus = text(scan?.authenticode?.status, 80) || 'Unavailable';
   const hashMatch = !!scan?.signatureMatch;
+  const hashComplete = !!(scan?.sha256 && /^[a-f0-9]{64}$/i.test(scan.sha256) && scan.hashSkipped !== true);
   const heuristicScore = Number.isFinite(Number(scan?.score)) ? Math.max(0, Math.min(100, Number(scan.score))) : 0;
+  const structuralReview = !!(scan?.pe && scan.pe.valid === false);
   let classification;
   let explanation;
   if (!fileInspected) {
@@ -69,16 +71,29 @@ function assess(driver, scan) {
   } else if (heuristicScore >= 40) {
     classification = 'heuristic-review';
     explanation = 'Static indicators require review. These indicators are not proof of malware and do not trigger driver enforcement.';
+  } else if (!hashComplete) {
+    classification = 'incomplete-inspection';
+    explanation = 'The complete file hash could not be verified within the scan limits. This is an incomplete result, not a malware verdict.';
+  } else if (structuralReview) {
+    classification = 'structure-review';
+    explanation = 'The bounded PE parser could not validate the driver image structure. This requires review and is not by itself proof of malware.';
   } else if (signatureStatus !== 'Valid') {
     classification = 'signature-review';
     explanation = 'Windows signature verification did not establish a valid signature. This alone does not mean the driver is malicious.';
+  } else if (heuristicScore > 0) {
+    classification = 'low-confidence-indicators';
+    explanation = 'Some low-confidence static indicators were recorded below the review threshold. No driver enforcement was performed.';
   } else {
     classification = 'no-known-indicators';
-    explanation = 'No configured hash or heuristic detection was found and Windows reports a valid signature. This is not a guarantee that the driver is safe.';
+    explanation = 'The full file hash and bounded PE inspection completed, no configured hash or heuristic detection was found, and Windows reports a valid signature. This is not a guarantee that the driver is safe.';
   }
   return {
     ...driver,
     inspected: fileInspected,
+    hashComplete,
+    hashSkipped: !!scan?.hashSkipped,
+    peValid: typeof scan?.pe?.valid === 'boolean' ? scan.pe.valid : null,
+    size: Number.isFinite(Number(scan?.size)) ? Number(scan.size) : null,
     sha256: text(scan?.sha256, 64),
     signatureStatus,
     signerSubject: text(scan?.authenticode?.subject, 512),
@@ -103,6 +118,9 @@ function summarize(items, totalReported = items.length, truncated = false) {
     knownMalwareHashMatches: list.filter(x => x.classification === 'known-malware-hash-match').length,
     heuristicReviews: list.filter(x => x.classification === 'heuristic-review').length,
     signatureReviews: list.filter(x => x.classification === 'signature-review').length,
+    incompleteInspections: list.filter(x => x.classification === 'incomplete-inspection').length,
+    structureReviews: list.filter(x => x.classification === 'structure-review').length,
+    lowConfidenceIndicators: list.filter(x => x.classification === 'low-confidence-indicators').length,
     noKnownIndicators: list.filter(x => x.classification === 'no-known-indicators').length
   };
   return {
