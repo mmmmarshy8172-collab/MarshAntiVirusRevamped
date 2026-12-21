@@ -19,10 +19,6 @@ const calls = [];
 globalThis.fetch = async (url, init = {}) => {
   const href = String(url);
   calls.push({ href, init });
-  if (href === 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/') {
-    assert.equal(init.method, 'GET');
-    return new Response(definitionsText, { status: 200, headers: { 'Content-Type': 'application/json' } });
-  }
   if (href === 'https://api.github.com/repos/mmmmarshy8172-collab/MarshAntiVirusRevamped/releases/latest') {
     assert.equal(new Headers(init.headers).get('authorization'), 'Bearer test-github-token');
     assert.equal(new Headers(init.headers).get('accept'), 'application/vnd.github+json');
@@ -42,7 +38,13 @@ globalThis.fetch = async (url, init = {}) => {
 
 try {
   const env = {
-    DEFINITIONS_ORIGIN: 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/',
+    DEFINITIONS_SERVICE: {
+      fetch: async (url, init = {}) => {
+        assert.equal(String(url), 'https://definitions/definitions/latest.json');
+        assert.equal(init.method, 'GET');
+        return new Response(definitionsText, { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+    },
     GITHUB_OWNER: 'mmmmarshy8172-collab',
     GITHUB_REPO: 'MarshAntiVirusRevamped',
     GITHUB_TOKEN: 'test-github-token'
