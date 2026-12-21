@@ -264,7 +264,7 @@ export default {
       }
       return assessSite(request, env);
     }
-    if (request.method !== 'GET') return response('Method not allowed', 405, { Allow: 'GET, POST, OPTIONS' });
+    if (request.method !== 'GET') return response('Method not allowed', 405, { Allow: 'GET, OPTIONS' });
 
     if (url.pathname === '/' || url.pathname === '/definitions/latest.json') return proxyDefinitions(env);
 
