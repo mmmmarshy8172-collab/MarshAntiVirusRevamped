@@ -238,6 +238,7 @@ H('settings:set', async p => {
 H('app:admin', () => T.isAdmin());
 H('native-service:status', () => NativeService.status());
 H('security:posture', () => T.securityPosture());
+H('drivers:audit', () => T.driverAudit());
 H('defender:status', () => T.defenderStatus());
 
 H('defender:update', async () => {
