@@ -184,6 +184,17 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ]);
   ok(processAlerts.length === 1 && processAlerts[0].confidence === 'review-required' && !('commandLine' in processAlerts[0]), 'Process lineage scanner reports encoded PowerShell from Office without exposing full command lines');
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
+  const indirectProcessAlerts = ProcessSignals.analyze([
+    { pid: 30, parentPid: 1, name: 'WINWORD.EXE', commandLine: 'WINWORD.EXE' },
+    { pid: 31, parentPid: 30, name: 'cmd.exe', commandLine: 'cmd.exe' },
+    { pid: 32, parentPid: 31, name: 'powershell.exe', commandLine: 'powershell.exe -enc ' + 'B'.repeat(80) }
+  ]);
+  ok(indirectProcessAlerts.length === 1 && /process chain/.test(indirectProcessAlerts[0].reason) && indirectProcessAlerts[0].parent === 'cmd.exe',
+    'Process lineage detection follows bounded parent chains through an intermediate process');
+  ok(ProcessSignals.analyze([
+    { pid: 40, parentPid: 41, name: 'powershell.exe', commandLine: 'powershell.exe -enc ' + 'C'.repeat(80) },
+    { pid: 41, parentPid: 40, name: 'cmd.exe', commandLine: 'cmd.exe' }
+  ]).length === 0, 'Malformed cyclic process ancestry is bounded and does not create a trusted-app match');
   const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
   ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.10', 'Browser extension version matches the desktop package release version 0.5.10');
   ok(navigationExtensionManifest.host_permissions.includes('http://*/*') && navigationExtensionManifest.host_permissions.includes('https://*/*') && !navigationExtensionManifest.optional_host_permissions, 'Browser extension requests the HTTP/HTTPS host access required for warning-page redirects');
