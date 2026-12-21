@@ -49,7 +49,10 @@
     return normalized.map((domain, index) => ({
       id: index + 1,
       priority: 1,
-      action: { type: 'block' },
+      // Redirect top-level visits to the packaged Marsh warning page.
+      // The same redirect action safely prevents embedded requests from loading
+      // the blocked resource; browsers display the page for main-frame requests.
+      action: { type: 'redirect', redirect: { extensionPath: '/blocked.html' } },
       condition: { requestDomains: [domain], resourceTypes: [...BLOCKED_RESOURCE_TYPES] }
     }));
   }
