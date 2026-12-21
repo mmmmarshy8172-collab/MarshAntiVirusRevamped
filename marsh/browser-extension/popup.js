@@ -3,13 +3,19 @@ const DEFAULT_SIGNED_FEED_URL = 'https://muddy-unit-9c45.mmmmarshy8172.workers.d
 const $ = id => document.getElementById(id);
 function render(status) {
   $('domains').textContent = Number(status.rules || 0).toLocaleString();
+  $('navigationRules').textContent = Number(status.navigationRules || 0).toLocaleString();
   $('sequence').textContent = status.sequence == null ? '—' : Number(status.sequence).toLocaleString();
   $('updated').textContent = status.updatedAt ? new Date(status.updatedAt).toLocaleString() : 'Not yet updated';
   const count = Number(status.rules || 0);
+  const navigationCount = Number(status.navigationRules || 0);
   $('state').textContent = status.ok
-    ? (count > 0 ? `Signed browser blocking is active (${count.toLocaleString()} rules).` : 'Definitions verified, but the bundle contains no blocked domains.')
+    ? (count > 0 && navigationCount > 0
+      ? `Signed browser blocking is active (${count.toLocaleString()} rules; ${navigationCount.toLocaleString()} cover top-level navigation).`
+      : count > 0
+        ? 'Warning: blocking rules are loaded, but none cover top-level navigation.'
+        : 'Definitions verified, but the bundle contains no blocked domains.')
     : `Protection update issue: ${status.error || 'No verified rules are loaded.'}`;
-  $('state').style.color = status.ok && count > 0 ? '#84e6b8' : '#ffd36e';
+  $('state').style.color = status.ok && count > 0 && navigationCount > 0 ? '#84e6b8' : '#ffd36e';
   $('url').value = status.bundleUrl || DEFAULT_SIGNED_FEED_URL;
 }
 chrome.runtime.sendMessage({ type: 'status' }).then(render).catch(error => render({ ok: false, error: error.message }));
