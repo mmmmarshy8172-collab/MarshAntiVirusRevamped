@@ -422,6 +422,10 @@ $ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running'
   const inventory = DriverAudit.normalizeInventory(raw.drivers);
   const results = new Array(inventory.items.length);
   let cursor = 0;
+  // Bound total full-file hashing for a manual audit. Every eligible image
+  // still receives prefix/PE and signature inspection after the hash budget
+  // is exhausted; those records remain explicitly incomplete, never clean.
+  let remainingHashBudget = 2 * 1024 * 1024 * 1024;
   async function inspectWorker() {
     for (;;) {
       const index = cursor++;
@@ -437,12 +441,14 @@ $ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running'
           results[index] = DriverAudit.assess(driver, null);
           continue;
         }
+        const perFileHashLimit = Math.min(Scanner.MAX_HASH_BYTES, remainingHashBudget);
+        if (before.size <= perFileHashLimit) remainingHashBudget -= before.size;
         const scan = await Scanner.inspect(driver.path, {
           hash: true,
           heur: true,
           deepAudit: true,
           returnAssessment: true,
-          maxHashBytes: Scanner.MAX_HASH_BYTES
+          maxHashBytes: perFileHashLimit
         });
         const after = await fsp.lstat(driver.path);
         if (!after.isFile() || after.isSymbolicLink() || before.size !== after.size ||
