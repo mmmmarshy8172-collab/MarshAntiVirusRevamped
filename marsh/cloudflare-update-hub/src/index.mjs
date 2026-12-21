@@ -1,4 +1,4 @@
-const DEFAULT_DEFINITIONS_ORIGIN = 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/';
+const DEFAULT_DEFINITIONS_ORIGIN = 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/definitions/latest.json';
 const DEFAULT_GITHUB_OWNER = 'mmmmarshy8172-collab';
 const DEFAULT_GITHUB_REPO = 'MarshAntiVirusRevamped';
 const GITHUB_API_VERSION = '2022-11-28';
