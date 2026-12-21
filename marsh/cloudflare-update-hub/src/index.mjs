@@ -142,35 +142,33 @@ async function downloadReleaseAsset(asset, token) {
 }
 
 async function proxyDefinitions(env) {
-  const origin = String(env.DEFINITIONS_ORIGIN || DEFAULT_DEFINITIONS_ORIGIN);
-  let parsed;
-  try { parsed = new URL(origin); } catch { return response('Definition origin is misconfigured', 500); }
-  if (parsed.protocol !== 'https:' || parsed.hostname !== 'muddy-unit-9c45.mmmmarshy8172.workers.dev' || parsed.username || parsed.password) {
-    return response('Definition origin must be the configured HTTPS Marsh feed', 500);
+  // Cloudflare Service Binding avoids the cross-Worker 1042 restriction.
+  const service = env.DEFINITIONS_SERVICE;
+  if (!service || typeof service.fetch !== 'function') {
+    return response(
+      'Definitions Service Binding is missing. Add a Service Binding named DEFINITIONS_SERVICE targeting muddy-unit-9c45.',
+      503,
+      { 'Cache-Control': 'no-store' }
+    );
   }
+
   try {
-    const upstream = await fetch(parsed.href, {
+    const upstream = await service.fetch('https://definitions/definitions/latest.json', {
       method: 'GET',
-      headers: { Accept: 'application/json' },
-      redirect: 'manual',
-      cache: 'no-store'
+      headers: { Accept: 'application/json' }
     });
-    if (upstream.status >= 300 && upstream.status < 400) {
-      return response('Definition origin returned an unexpected redirect; refusing to follow it.', 502, { 'Cache-Control': 'no-store' });
-    }
     if (!upstream.ok) {
-      const upstreamBody = (await upstream.text()).slice(0, 240).replace(/[\r\n\t]+/g, ' ').trim();
-      const ray = upstream.headers.get('cf-ray') || 'unavailable';
-      console.error('Definition origin response:', upstream.status, parsed.href, ray, upstreamBody);
+      const upstreamBody = (await upstream.text()).slice(0, 240).replace(/[\\r\\n\\t]+/g, ' ').trim();
+      console.error('Definitions service returned:', upstream.status, upstreamBody);
       return response(
-        `Definition origin returned HTTP ${upstream.status}; cf-ray=${ray}; body=${upstreamBody || '(empty)'}`,
+        `Definitions service returned HTTP ${upstream.status}; body=${upstreamBody || '(empty)'}`,
         502,
         { 'Cache-Control': 'no-store' }
       );
     }
     const upstreamType = upstream.headers.get('content-type') || '';
-    if (!/^application\/json(?:\s*;|$)/i.test(upstreamType)) {
-      return response('Definition origin did not return application/json', 502, { 'Cache-Control': 'no-store' });
+    if (!/^application\\/json(?:\\s*;|$)/i.test(upstreamType)) {
+      return response('Definitions service did not return application/json', 502, { 'Cache-Control': 'no-store' });
     }
     return new Response(upstream.body, {
       status: 200,
@@ -182,9 +180,9 @@ async function proxyDefinitions(env) {
       }
     });
   } catch (error) {
-    console.error('Definition proxy fetch failed:', error?.name, error?.message);
+    console.error('Definitions service binding failed:', error?.name, error?.message);
     return response(
-      `Definition fetch failed: ${String(error?.message || error).slice(0, 180)}`,
+      `Definitions service binding failed: ${String(error?.message || error).slice(0, 180)}`,
       502,
       { 'Cache-Control': 'no-store' }
     );
