@@ -186,8 +186,11 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
   ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
-  ok(extRules.every(rule => rule.condition.requestDomains.length === 1 && !Object.prototype.hasOwnProperty.call(rule.condition, 'resourceTypes')),
-    'Browser extension domain rules cover navigations and other request types, not only top-level frames');
+  ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
+    rule.condition.resourceTypes.includes('main_frame') &&
+    rule.condition.resourceTypes.includes('sub_frame') &&
+    rule.condition.resourceTypes.length === 13),
+    'Browser extension domain rules explicitly cover top-level navigation, subframes and other request types');
   const desktopPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../engine/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   const extensionPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../browser-extension/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   ok(desktopPublic.equals(extensionPublic), 'Desktop engine and browser extension pin exactly the same Ed25519 definition key');
