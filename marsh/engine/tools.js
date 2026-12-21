@@ -193,11 +193,11 @@ try {
 } catch {}
 $deviceGuard = $null
 try { $deviceGuard = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root/Microsoft/Windows/DeviceGuard -ErrorAction Stop } catch {}
-$hvciConfigured = $null
-$hvciRunning = $null
+$securityServicesConfigured = $null
+$securityServicesRunning = $null
 if ($null -ne $deviceGuard) {
-  $hvciConfigured = @($deviceGuard.SecurityServicesConfigured | ForEach-Object { [int]$_ })
-  $hvciRunning = @($deviceGuard.SecurityServicesRunning | ForEach-Object { [int]$_ })
+  $securityServicesConfigured = @($deviceGuard.SecurityServicesConfigured | ForEach-Object { [int]$_ })
+  $securityServicesRunning = @($deviceGuard.SecurityServicesRunning | ForEach-Object { [int]$_ })
 }
 $vulnerableDriverBlocklist = $null
 try {
@@ -208,30 +208,57 @@ try {
 } catch {}
 $controlledFolderAccess = $null
 $defender = $null
+$asrRules = $null
 try {
   $preferences = Get-MpPreference -ErrorAction Stop
   $controlledFolderAccess = [int]$preferences.EnableControlledFolderAccess
+  $ids = @($preferences.AttackSurfaceReductionRules_Ids)
+  $actions = @($preferences.AttackSurfaceReductionRules_Actions)
+  $asrRules = @()
+  $ruleCount = [Math]::Min($ids.Count, $actions.Count)
+  for ($i = 0; $i -lt $ruleCount -and $i -lt 256; $i++) {
+    $asrRules += [pscustomobject]@{ id = [string]$ids[$i]; action = [int]$actions[$i] }
+  }
+  $defender = [pscustomobject]@{
+    networkProtection = [int]$preferences.EnableNetworkProtection
+    puaProtection = [int]$preferences.PUAProtection
+    cloudProtectionLevel = [int]$preferences.MAPSReporting
+    asrRules = $asrRules
+  }
 } catch {}
 try {
   $status = Get-MpComputerStatus -ErrorAction Stop
-  $defender = [pscustomobject]@{
-    serviceEnabled = [bool]$status.AMServiceEnabled
-    antivirusEnabled = [bool]$status.AntivirusEnabled
-    realTimeProtectionEnabled = [bool]$status.RealTimeProtectionEnabled
-    tamperProtected = [bool]$status.IsTamperProtected
-  }
+  if ($null -eq $defender) { $defender = [pscustomobject]@{} }
+  $defender | Add-Member -NotePropertyName serviceEnabled -NotePropertyValue ([bool]$status.AMServiceEnabled) -Force
+  $defender | Add-Member -NotePropertyName antivirusEnabled -NotePropertyValue ([bool]$status.AntivirusEnabled) -Force
+  $defender | Add-Member -NotePropertyName realTimeProtectionEnabled -NotePropertyValue ([bool]$status.RealTimeProtectionEnabled) -Force
+  $defender | Add-Member -NotePropertyName behaviorMonitoringEnabled -NotePropertyValue ([bool]$status.BehaviorMonitorEnabled) -Force
+  $defender | Add-Member -NotePropertyName ioavProtectionEnabled -NotePropertyValue ([bool]$status.IoavProtectionEnabled) -Force
+  $defender | Add-Member -NotePropertyName tamperProtected -NotePropertyValue ([bool]$status.IsTamperProtected) -Force
+} catch {}
+$osCaption = $null
+$osVersion = $null
+$osBuild = $null
+try {
+  $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+  $osCaption = [string]$os.Caption
+  $osVersion = [string]$os.Version
+  $osBuild = [string]$os.BuildNumber
 } catch {}
 [pscustomobject]@{
+  osCaption = $osCaption
+  osVersion = $osVersion
+  osBuild = $osBuild
   secureBoot = $secureBoot
   tpmPresent = $tpmPresent
   tpmReady = $tpmReady
   vbsStatus = if ($null -ne $deviceGuard) { [int]$deviceGuard.VirtualizationBasedSecurityStatus } else { $null }
-  hvciConfigured = $hvciConfigured
-  hvciRunning = $hvciRunning
+  securityServicesConfigured = $securityServicesConfigured
+  securityServicesRunning = $securityServicesRunning
   vulnerableDriverBlocklist = $vulnerableDriverBlocklist
   controlledFolderAccess = $controlledFolderAccess
   defender = $defender
-} | ConvertTo-Json -Compress -Depth 5
+} | ConvertTo-Json -Compress -Depth 6
 `;
   const result = await runPowerShell(script, 30000);
   if (!result.ok) throw new Error(result.err || 'Could not read Windows security posture.');
