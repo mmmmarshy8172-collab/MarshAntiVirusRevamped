@@ -808,7 +808,7 @@ const enableStart = defenderEnableTools.indexOf('async function enableDefenderPr
 const enableEnd = defenderEnableTools.indexOf('async function runningProcesses()', enableStart);
 const enableRoutine = enableStart >= 0 && enableEnd > enableStart ? defenderEnableTools.slice(enableStart, enableEnd) : '';
 ok(enableRoutine.includes('Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableScriptScanning $false') &&
-  enableRoutine.includes('-EnableControlledFolderAccess Enabled') && enableRoutine.includes('-EnableNetworkProtection Enabled') && enableRoutine.includes('Get-MpComputerStatus') &&
+  enableRoutine.includes('-EnableControlledFolderAccess Enabled') && enableRoutine.includes('-EnableNetworkProtection Enabled') && enableRoutine.includes('Get-MpComputerStatus') && enableRoutine.includes('$status.AntivirusEnabled') &&
   !/DisableTamperProtection|Add-MpPreference|Remove-MpPreference/.test(enableRoutine),
   'Defender activation requests real-time, behavior, script, CFA and Network Protection without weakening Tamper Protection or replacing allowlists');
 ok(defenderEnableMain.includes("H('defender:enable-protection'") && defenderEnablePreload.includes("'defender:enable-protection'") &&

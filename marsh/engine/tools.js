@@ -566,9 +566,10 @@ try {
 }
 $after = Get-MpPreference -ErrorAction Stop
 $status = Get-MpComputerStatus -ErrorAction Stop
-$enabled = ([bool]$status.RealTimeProtectionEnabled) -and ([bool]$status.BehaviorMonitorEnabled) -and ([int]$after.EnableControlledFolderAccess -eq 1) -and (-not [bool]$after.DisableScriptScanning)
+$enabled = ([bool]$status.AntivirusEnabled) -and ([bool]$status.RealTimeProtectionEnabled) -and ([bool]$status.BehaviorMonitorEnabled) -and ([int]$after.EnableControlledFolderAccess -eq 1) -and (-not [bool]$after.DisableScriptScanning)
 $result = [pscustomobject]@{
   enabled = $enabled
+  antivirusEnabled = [bool]$status.AntivirusEnabled
   realTimeProtection = [bool]$status.RealTimeProtectionEnabled
   behaviorMonitoring = [bool]$status.BehaviorMonitorEnabled
   scriptScanning = -not [bool]$after.DisableScriptScanning
@@ -587,11 +588,11 @@ $result | ConvertTo-Json -Compress
     throw new Error('Windows Defender protection could not be enabled or verified. Marsh did not disable Tamper Protection or change allowed-app lists. Check Windows Security or device policy, and keep Microsoft Defender enabled. ' + detail);
   }
   const payload = parseJsonOutput(result.out);
-  if (!payload || payload.enabled !== true || payload.controlledFolderAccess !== 1 ||
+  if (!payload || payload.enabled !== true || payload.antivirusEnabled !== true || payload.controlledFolderAccess !== 1 ||
       payload.realTimeProtection !== true || payload.behaviorMonitoring !== true || payload.scriptScanning !== true) {
     throw new Error('Windows returned an incomplete protection status. Refresh the Windows security assessment before relying on this setting.');
   }
-  return { enabled: true, realTimeProtection: true, behaviorMonitoring: true, scriptScanning: true,
+  return { enabled: true, antivirusEnabled: true, realTimeProtection: true, behaviorMonitoring: true, scriptScanning: true,
     controlledFolderAccess: 'enabled',
     networkProtection: Number(payload.networkProtection) === 1 ? 'enabled' : Number(payload.networkProtection) === 2 ? 'audit' : 'disabled-or-unavailable',
     networkProtectionError: String(payload.networkProtectionError || '').slice(0, 300),

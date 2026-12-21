@@ -326,9 +326,9 @@ async function refreshPlatformSecurity() {
       ['Marsh ELAM', postureLabel(report.marsh?.elam)],
       ['Marsh PPL registration', postureLabel(report.marsh?.ppl)]
     ];
-    const defenderCoreActive = report.defender?.realtime === 'enabled' &&
+    const defenderCoreActive = report.defender?.antivirus === 'enabled' && report.defender?.realtime === 'enabled' &&
       report.defender?.behaviorMonitoring === 'enabled' && report.controlledFolderAccess === 'enabled';
-    const defenderNetworkActive = report.defender?.networkProtection === 'enabled';
+    const defenderNetworkActive = report.defender?.networkProtection === 'enabled' && report.defender?.cloudProtection !== 'disabled';
     const defenderLayersActive = defenderCoreActive && defenderNetworkActive;
     const enableButton = $('#enableDefenderProtection');
     if (enableButton) {
