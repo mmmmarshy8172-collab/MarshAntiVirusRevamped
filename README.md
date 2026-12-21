@@ -22,6 +22,10 @@ Public verification keys may be committed. Private signing keys must remain outs
   `https://muddy-unit-9c45.mmmmarshy8172.workers.dev/`
 - The Worker is an update transport, not a trust authority. A downloaded key must never become trusted merely because the Worker publishes it.
 
+## Browser extension
+
+The browser extension is maintained in `marsh/browser-extension` and is versioned with the desktop app. The 0.5.6 Windows CI workflow produces a separate `MarshAntiVirus-Web-Protection-0.5.6.zip` artifact for Chrome and Edge unpacked installation. It independently verifies signed definitions and provides domain-list blocking only; it is not full webpage phishing analysis.
+
 ## Development
 
 Build and test on a Windows development machine with the supported Node.js, Visual Studio C++ build tools, CMake, and Windows SDK installed.
