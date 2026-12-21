@@ -259,7 +259,7 @@ export default {
     if (request.method === 'OPTIONS') return response(null, 204, { 'Access-Control-Max-Age': '86400' });
     if (url.pathname === '/ai/site-assessment') {
       if (request.method !== 'POST') return response('Method not allowed', 405, { Allow: 'POST, OPTIONS' });
-      if (!/^application\\/json(?:\\s*;|$)/i.test(request.headers.get('content-type') || '')) {
+      if (!String(request.headers.get('content-type') || '').toLowerCase().startsWith('application/json')) {
         return response(JSON.stringify({ ok: false, error: 'Content-Type must be application/json.' }), 415, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
       }
       return assessSite(request, env);
