@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Marsh Web Protection",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Blocks domains only from Ed25519-signed Marsh threat definition bundles.",
   "permissions": [
     "declarativeNetRequest",
