@@ -158,7 +158,7 @@ async function proxyDefinitions(env) {
       headers: { Accept: 'application/json' }
     });
     if (!upstream.ok) {
-      const upstreamBody = (await upstream.text()).slice(0, 240).replace(/[\\r\\n\\t]+/g, ' ').trim();
+      const upstreamBody = (await upstream.text()).slice(0, 240).replace(/[\r\n\t]+/g, ' ').trim();
       console.error('Definitions service returned:', upstream.status, upstreamBody);
       return response(
         `Definitions service returned HTTP ${upstream.status}; body=${upstreamBody || '(empty)'}`,
@@ -167,7 +167,7 @@ async function proxyDefinitions(env) {
       );
     }
     const upstreamType = upstream.headers.get('content-type') || '';
-    if (!/^application\\/json(?:\\s*;|$)/i.test(upstreamType)) {
+    if (!/^application\/json(?:\s*;|$)/i.test(upstreamType)) {
       return response('Definitions service did not return application/json', 502, { 'Cache-Control': 'no-store' });
     }
     return new Response(upstream.body, {
