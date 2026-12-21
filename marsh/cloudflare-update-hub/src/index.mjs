@@ -56,8 +56,11 @@ async function githubJson(url, token) {
       'X-GitHub-Api-Version': GITHUB_API_VERSION,
       'User-Agent': 'MarshAntiVirus-UpdateHub'
     },
-    redirect: 'error'
+    redirect: 'manual'
   });
+  if (upstream.status >= 300 && upstream.status < 400) {
+    throw Object.assign(new Error('GitHub API returned an unexpected redirect.'), { status: 502 });
+  }
   if (!upstream.ok) {
     if (upstream.status === 404) throw Object.assign(new Error('No published GitHub release or matching release asset was found.'), { status: 404 });
     if (upstream.status === 401 || upstream.status === 403) throw Object.assign(new Error('GitHub rejected the update-hub credential or its read permission.'), { status: 502 });
@@ -136,7 +139,7 @@ async function downloadReleaseAsset(asset, token) {
 
   // The signed release-asset URL is temporary. Do not forward the GitHub token
   // to it; only the short-lived redirect URL is used for this second request.
-  const second = await fetch(target.href, { method: 'GET', redirect: 'error' });
+  const second = await fetch(target.href, { method: 'GET', redirect: 'follow' });
   if (!second.ok) throw Object.assign(new Error(`GitHub release storage returned HTTP ${second.status}.`), { status: 502 });
   return second;
 }
