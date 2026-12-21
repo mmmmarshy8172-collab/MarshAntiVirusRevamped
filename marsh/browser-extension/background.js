@@ -139,8 +139,9 @@ chrome.webNavigation.onBeforeNavigate.addListener(details => {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message && message.type === 'get-blocked-host') {
-    const tabId = _sender && _sender.tab && _sender.tab.id;
-    if (!Number.isInteger(tabId) || tabId < 0) { sendResponse({ hostname: '' }); return false; }
+    const tabId = Number(message.tabId);
+    const extensionPage = String(_sender && _sender.url || '').startsWith('chrome-extension://' + chrome.runtime.id + '/blocked.html');
+    if (!extensionPage || !Number.isInteger(tabId) || tabId < 0) { sendResponse({ hostname: '' }); return false; }
     const key = 'marshBlockedHost:' + tabId;
     chrome.storage.session.get(key).then(async data => {
       const entry = data[key];
