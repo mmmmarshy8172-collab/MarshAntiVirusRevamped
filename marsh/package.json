@@ -48,48 +48,46 @@
     },
     "asar": true,
     "artifactName": "MarshAntiVirus-Setup-${version}.${ext}",
-    "fileOptions": {
-      "files": [
-        "main.js",
-        "preload.js",
-        "engine/**",
-        "app/**",
-        "assets/**"
-      ],
-      "extraResources": [
-        {
-          "from": "browser-extension",
-          "to": "browser-extension",
-          "filter": [
-            "**/*"
-          ]
-        },
-        {
-          "from": "native-service/bin/MarshProtectionService.exe",
-          "to": "native-service/MarshProtectionService.exe"
-        },
-        {
-          "from": "native-service/bin/MarshProtectionClient.exe",
-          "to": "native-service/MarshProtectionClient.exe"
-        },
-        {
-          "from": "native-service/install-service.bat",
-          "to": "native-service/install-service.bat"
-        },
-        {
-          "from": "native-service/uninstall-service.bat",
-          "to": "native-service/uninstall-service.bat"
-        },
-        {
-          "from": "native-service/test-native-service.ps1",
-          "to": "native-service/test-native-service.ps1"
-        },
-        {
-          "from": "native-service/remove-service.ps1",
-          "to": "native-service/remove-service.ps1"
-        }
-      ]
-    }
+    "files": [
+      "main.js",
+      "preload.js",
+      "engine/**",
+      "app/**",
+      "assets/**"
+    ],
+    "extraResources": [
+      {
+        "from": "browser-extension",
+        "to": "browser-extension",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "native-service/bin/MarshProtectionService.exe",
+        "to": "native-service/MarshProtectionService.exe"
+      },
+      {
+        "from": "native-service/bin/MarshProtectionClient.exe",
+        "to": "native-service/MarshProtectionClient.exe"
+      },
+      {
+        "from": "native-service/install-service.bat",
+        "to": "native-service/install-service.bat"
+      },
+      {
+        "from": "native-service/uninstall-service.bat",
+        "to": "native-service/uninstall-service.bat"
+      },
+      {
+        "from": "native-service/test-native-service.ps1",
+        "to": "native-service/test-native-service.ps1"
+      },
+      {
+        "from": "native-service/remove-service.ps1",
+        "to": "native-service/remove-service.ps1"
+      }
+    ]
   },
   "allowScripts": {
     "electron-winstaller": true
