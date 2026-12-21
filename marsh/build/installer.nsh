@@ -1,14 +1,10 @@
 !macro customInstall
   ; NSIS is a per-machine x64 installer and is already elevated at this point.
   ; Fail closed if any required native payload or built-in Windows PowerShell is absent.
-  IfFileExists "$INSTDIR\resources\native-service\MarshProtectionService.exe" +2 0
-    Goto missing_native_payload
-  IfFileExists "$INSTDIR\resources\native-service\MarshProtectionClient.exe" +2 0
-    Goto missing_native_payload
-  IfFileExists "$INSTDIR\resources\native-service\install-service.ps1" +2 0
-    Goto missing_native_payload
-  IfFileExists "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" +2 0
-    Goto missing_powershell
+  IfFileExists "$INSTDIR\resources\native-service\MarshProtectionService.exe" 0 missing_native_payload
+  IfFileExists "$INSTDIR\resources\native-service\MarshProtectionClient.exe" 0 missing_native_payload
+  IfFileExists "$INSTDIR\resources\native-service\install-service.ps1" 0 missing_native_payload
+  IfFileExists "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" 0 missing_powershell
 
   DetailPrint "Installing and verifying Marsh native protection service..."
   ClearErrors
