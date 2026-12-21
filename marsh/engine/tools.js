@@ -48,13 +48,23 @@ async function junk(dirs, { clean = false, minAge = 2 * 36e5 } = {}) {
 }
 
 /* ---- shredder (3 passes: random, random, zeros) ---- */
+// Windows Node builds do not consistently expose matching inode values from
+// lstat() and FileHandle.stat(). Use the volume + creation time there, while
+// retaining the stronger device/inode identity check on POSIX.
+function sameFileIdentity(a, b) {
+  // Windows may report dev=0 for lstat() but a volume identifier for an
+  // already-open handle. Its inode and creation time remain comparable.
+  return WIN
+    ? a.ino === b.ino && a.birthtimeMs === b.birthtimeMs
+    : a.dev === b.dev && a.ino === b.ino;
+}
 async function shred(file, passes = 3) {
   const st = await fsp.lstat(file);
   if (!st.isFile() || st.isSymbolicLink()) throw new Error('Choose a regular file, not a link or directory.');
   const fd = await fsp.open(file, 'r+');
   try {
     const opened = await fd.stat();
-    if (opened.dev !== st.dev || opened.ino !== st.ino) throw new Error('The selected file changed before it could be shredded.');
+    if (!sameFileIdentity(opened, st) || opened.size !== st.size || opened.mtimeMs !== st.mtimeMs) throw new Error('The selected file changed before it could be shredded.');
     const CH = 1 << 20, buf = Buffer.alloc(CH);
     for (let p = 0; p < passes; p++) {
       for (let o = 0; o < st.size; o += CH) {
@@ -67,7 +77,7 @@ async function shred(file, passes = 3) {
     await fd.truncate(0);
   } finally { await fd.close(); }
   const finalStat = await fsp.lstat(file);
-  if (finalStat.isSymbolicLink() || finalStat.dev !== st.dev || finalStat.ino !== st.ino) throw new Error('The selected file changed before deletion; it was left in place.');
+  if (finalStat.isSymbolicLink() || !sameFileIdentity(finalStat, st)) throw new Error('The selected file changed before deletion; it was left in place.');
   const tmp = path.join(path.dirname(file), crypto.randomBytes(8).toString('hex'));
   await fsp.rename(file, tmp);
   await fsp.unlink(tmp);
@@ -258,10 +268,35 @@ async function readDomains(listFile) {
   return domains;
 }
 async function replaceFile(file, contents) {
-  const temp = file + '.marsh-tmp-' + process.pid;
+  const suffix = process.pid + '-' + crypto.randomBytes(6).toString('hex');
+  const temp = file + '.marsh-tmp-' + suffix;
   try {
     await fsp.writeFile(temp, contents, { encoding: 'utf8', flag: 'wx' });
-    await fsp.rename(temp, file);
+    if (WIN) {
+      // Node's rename can surface EPERM when replacing a protected, existing
+      // Windows system file. Use .NET File.Replace (the Windows ReplaceFile API)
+      // so the destination's ACL is retained and a same-directory backup exists
+      // until replacement has completed. This still requires the caller to have
+      // legitimate write/delete rights; it does not weaken the hosts-file ACL.
+      const backup = file + '.marsh-backup-' + suffix;
+      const script = [
+        "$ErrorActionPreference = 'Stop'",
+        '$source = ' + psQuote(temp),
+        '$destination = ' + psQuote(file),
+        '$backup = ' + psQuote(backup),
+        'if (-not [System.IO.File]::Exists($source)) { throw "Temporary hosts file is missing." }',
+        'if (-not [System.IO.File]::Exists($destination)) { throw "Original hosts file is missing; refusing an unbacked replacement." }',
+        '[System.IO.File]::Replace($source, $destination, $backup, $true)',
+        'if ([System.IO.File]::Exists($backup)) { [System.IO.File]::Delete($backup) }'
+      ].join('; ');
+      const result = await runPowerShell(script, 20000);
+      if (!result.ok) {
+        const detail = String(result.err || result.out || 'Windows ReplaceFile operation failed.').slice(0, 400);
+        throw new Error('Windows could not safely replace the hosts file. Run the app elevated and check Windows security/hosts-file permissions. ' + detail);
+      }
+    } else {
+      await fsp.rename(temp, file);
+    }
   } catch (error) {
     await fsp.unlink(temp).catch(() => {});
     throw error;

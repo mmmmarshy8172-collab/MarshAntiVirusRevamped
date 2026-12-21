@@ -4,15 +4,19 @@ MarshAntiVirus is a supplemental Windows security application with a Liquid Glas
 
 **It is not a replacement for Microsoft Defender.** The native service introduced in 0.5.2 provides read-only health and Authenticode verification only. File scanning, quarantine, and best-effort directory monitoring still run in the Electron main process and stop when the desktop app exits.
 
-## Cloudflare update hosting
+## Cloudflare update hosting and application updates
 
-See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) for the included R2 + Worker update hub. It keeps your existing live signed-definition Worker as the upstream source, and uses a private R2 bucket to serve source ZIPs and release installers through one HTTPS Worker URL. The R2 bucket remains private; the Worker has read-only routes.
+See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) and [`cloudflare-update-hub/README.md`](cloudflare-update-hub/README.md) for the GitHub Releases-backed Cloudflare Worker. It proxies the existing signed-definition feed and can stream approved assets from the latest published GitHub Release in the private repository. No R2 bucket is required.
 
-This is a source/build package, not a compiled Windows installer. On Windows, run `build.bat` to compile the native service and build the installer. The Cloudflare hub can host source ZIPs and installers, but this version does not yet automatically install app releases.
+**Important: MarshAntiVirus 0.5.6 does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.6, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
+
+The Windows CI workflow currently builds and uploads a temporary Actions artifact; it does not publish a GitHub Release automatically. A release must be published separately with reviewed assets attached. This source/build package is not itself a compiled Windows installer.
 
 The browser extension blocks domains in valid signed definitions. It does not yet perform full webpage phishing-content analysis. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
 
 ## What's new in 0.5.6 and carried-forward features
+
+- Updated Marsh Web Protection to extension version 0.5.6 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.6.zip` artifact. This ZIP is separate from the desktop installer.
 
 - Fixed Electron 45+ `safeStorage.decryptStringAsync()` handling: the asynchronous API returns an object containing `result` and `shouldReEncrypt`, not a plain string.
 - Added a shared safeStorage adapter for API credentials and quarantine keys, including validation of decrypted 32-byte quarantine keys and persistence of rotated ciphertext.
@@ -65,6 +69,10 @@ node tools\sign-definitions.js malware-sha256.txt "%USERPROFILE%\MarshAVSigning\
 ```
 
 Host the resulting bundle over HTTPS and configure its URL under Tools → Signed security updates. Every bundle must have a valid Ed25519 signature, a current validity window, a higher sequence, bounded collections and valid normalized entries. Do not add broad publisher or clean-file allowlists without review.
+
+## Install Marsh Web Protection in Chrome or Edge
+
+The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.6.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.6. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
 
 ## Build the Windows installer
 

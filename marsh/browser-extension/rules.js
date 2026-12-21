@@ -6,6 +6,13 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createMarshRules() {
   const HASH = /^[a-f0-9]{64}$/i;
   const THUMB = /^[a-f0-9]{40,128}$/i;
+  // Chrome excludes main_frame requests when resourceTypes is omitted.
+  // Explicitly include every supported request type so listed domains are
+  // blocked for top-level navigation as well as embedded and other requests.
+  const BLOCKED_RESOURCE_TYPES = Object.freeze([
+    'main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font',
+    'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'
+  ]);
   function validDomain(value) {
     const domain = String(value || '').trim().toLowerCase().replace(/\.$/, '');
     if (!domain || domain.length > 253 || domain === 'localhost' || domain.endsWith('.local') || domain.endsWith('.internal')) return false;
@@ -30,8 +37,10 @@
   function normalizeThumbprints(values) {
     if (!Array.isArray(values) || values.length > 5000) throw new Error('Invalid signed publisher list.');
     return [...new Set(values.map(value => {
-      if (typeof value !== 'string' || !THUMB.test(value.trim())) throw new Error('Signed publisher list contains an invalid certificate thumbprint.');
-      return value.trim().replace(/\s+/g, '').toUpperCase();
+      if (typeof value !== 'string') throw new Error('Signed publisher list contains an invalid certificate thumbprint.');
+      const normalized = value.trim().replace(/\s+/g, '').toUpperCase();
+      if (!THUMB.test(normalized)) throw new Error('Signed publisher list contains an invalid certificate thumbprint.');
+      return normalized;
     }))].sort();
   }
   function makeRules(domains) {
@@ -41,7 +50,7 @@
       id: index + 1,
       priority: 1,
       action: { type: 'block' },
-      condition: { requestDomains: [domain] }
+      condition: { requestDomains: [domain], resourceTypes: [...BLOCKED_RESOURCE_TYPES] }
     }));
   }
   return Object.freeze({ validDomain, normalizeDomains, normalizeHashes, normalizeThumbprints, makeRules, MAX_RULES: 5000 });

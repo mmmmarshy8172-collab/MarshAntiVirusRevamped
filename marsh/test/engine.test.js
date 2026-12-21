@@ -184,10 +184,23 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ]);
   ok(processAlerts.length === 1 && processAlerts[0].confidence === 'review-required' && !('commandLine' in processAlerts[0]), 'Process lineage scanner reports encoded PowerShell from Office without exposing full command lines');
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
+  const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
+  ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.6', 'Browser extension version matches the desktop package release version 0.5.6');
+  ok(MarshRules.normalizeDomains(['Example.COM.'])[0] === 'example.com', 'Browser extension normalizes valid trailing-dot domains like the desktop verifier');
+  ok(MarshRules.normalizeThumbprints(['aa '.repeat(20)])[0] === 'AA'.repeat(20), 'Browser extension normalizes certificate thumbprints consistently');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
   ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
-  ok(extRules.every(rule => rule.condition.requestDomains.length === 1 && !Object.prototype.hasOwnProperty.call(rule.condition, 'resourceTypes')),
-    'Browser extension domain rules cover navigations and other request types, not only top-level frames');
+  ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
+    rule.condition.resourceTypes.includes('main_frame') &&
+    rule.condition.resourceTypes.includes('sub_frame') &&
+    rule.condition.resourceTypes.length === 13),
+    'Browser extension domain rules explicitly cover top-level navigation, subframes and other request types');
+  const extensionBackground = fs.readFileSync(path.join(__dirname, '../browser-extension/background.js'), 'utf8');
+  const extensionPopup = fs.readFileSync(path.join(__dirname, '../browser-extension/popup.js'), 'utf8');
+  ok(extensionBackground.includes('navigationRules: rules.filter') && extensionPopup.includes('status.navigationRules'),
+    'Browser extension reports how many installed signed rules cover top-level navigation');
+  ok(extensionBackground.includes('const REFRESH_INTERVAL_MINUTES = 30;') && (extensionBackground.match(/periodInMinutes: REFRESH_INTERVAL_MINUTES/g) || []).length === 2,
+    'Signed definitions refresh every 30 minutes after install and browser startup');
   const desktopPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../engine/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   const extensionPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../browser-extension/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   ok(desktopPublic.equals(extensionPublic), 'Desktop engine and browser extension pin exactly the same Ed25519 definition key');
@@ -424,6 +437,10 @@ ok(
   ok(fs.readFileSync(hosts, 'utf8').trim() === '127.0.0.1 localhost', 'Web shield removes only its own marked hosts entries');
   await assert.rejects(() => tools.webSet(true, list, hosts, ['different.example']), /does not match/);
   ok(true, 'Web shield refuses a local blocklist that differs from the active signed definitions');
+  const toolsSource = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
+  ok(toolsSource.includes('[System.IO.File]::Replace($source, $destination, $backup, $true)') &&
+    toolsSource.includes('Windows could not safely replace the hosts file'),
+    'Windows hosts updates use ReplaceFile with a recoverable backup and a clear permission error');
   const tooManyDomains = Array.from({ length: tools.MAX_HOSTS_DOMAINS + 1 }, (_, index) => `d${index}.example`);
   await assert.rejects(() => tools.writeBlocklist(tooManyDomains, path.join(tmp, 'oversize-blocklist.txt')), /exceeds the/);
   ok(true, 'Web shield rejects oversized signed lists instead of silently truncating them');
@@ -472,13 +489,13 @@ ok(uiChannels.every(channel => allowedChannels.has(channel)), 'Every renderer IP
 ok(uiChannels.every(channel => mainChannels.has(channel)), 'Every renderer IPC call has a registered main-process handler');
 const htmlScriptHashes = [...uiHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(match => 'sha256-' + crypto.createHash('sha256').update(match[1], 'utf8').digest('base64'));
 const htmlCsp = (uiHtml.match(/Content-Security-Policy" content="([^"]+)"/i) || [])[1] || '';
-ok(htmlScriptHashes.length > 0 && htmlScriptHashes.every(hash => htmlCsp.includes("'" + hash + "'")), 'Content Security Policy quotes and matches every inline script hash in the dashboard');
+ok(htmlScriptHashes.every(hash => htmlCsp.includes("'" + hash + "'")) && /(?:^|;)\s*script-src\s[^;]*'self'/.test(htmlCsp) && !/(?:^|;)\s*script-src\s[^;]*'unsafe-inline'/.test(htmlCsp), 'Content Security Policy allows only self-hosted dashboard scripts and hashes any remaining inline scripts');
 ok(/grid-template-rows:minmax\(0,1fr\) 76px/.test(uiHtml) && /main\{grid-column:1;grid-row:1/.test(uiHtml) && /navwrap\{grid-column:1;grid-row:2/.test(uiHtml), 'Dashboard explicitly places scrollable main content above a persistent bottom navigation bar');
 ok(uiBridge.includes('Promise.allSettled') && uiBridge.includes("call('quar:status')") && uiBridge.includes("addEventListener('click', () => refresh()"), 'Dashboard loads statistics independently and exposes a retryable data refresh');
 ok(uiBridge.includes('Secure preload bridge is unavailable') && uiBridge.includes('Application bridge unavailable'), 'Dashboard reports a missing preload bridge instead of silently remaining in a loading state');
 ok(allowedChannels.has('defs:signed') && !allowedChannels.has('defs:hashes') && !allowedChannels.has('defs:malwarebazaar'), 'Preload exposes signed updates but no obsolete unsigned update routes');
 ok(allowedChannels.has('quar:status') && mainChannels.has('quar:status'), 'Quarantine status is explicitly exposed and handled for dashboard diagnostics');
-ok(uiHtml.includes("b.disabled=true") && uiBridge.includes("b.disabled = false"), 'Tool actions remain disabled until the secure application bridge wires their implementations');
+ok(uiBridge.includes("button.disabled = true") && uiBridge.includes("b.disabled = false"), 'Tool actions remain disabled until the secure application bridge wires their implementations');
 
 
   // Optional tools must expose real, constrained integrations rather than fake switches.
@@ -509,12 +526,12 @@ ok(uiHtml.includes("b.disabled=true") && uiBridge.includes("b.disabled = false")
     ok(true, 'Camera/microphone access audit is explicitly unavailable off Windows');
   }
 
-  const toolsHtml = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+  const toolsDashboard = fs.readFileSync(path.join(__dirname, '../app/dashboard.js'), 'utf8');
   const toolsBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
-  ok(toolsHtml.includes('Email attachment scanner') && toolsBridge.includes("setTool('Email attachment scanner'"), 'Email attachment scanning has an actionable UI and local scanner handler');
-  ok(toolsHtml.includes('Camera & microphone privacy') && toolsBridge.includes("setTool('Camera & microphone privacy'"), 'Camera/microphone privacy audit has an actionable UI and Windows handlers');
-  ok(toolsHtml.includes('Windows VPN connections') && toolsBridge.includes("setTool('Windows VPN connections'"), 'Windows VPN profile management has an actionable UI and Windows handlers');
-  ok(!toolsBridge.includes('Not in this version') && !toolsHtml.includes('Not implemented in this build'), 'Former coming-soon protection switches are removed instead of presented as inactive controls');
+  ok(toolsDashboard.includes('Email attachment scanner') && toolsBridge.includes("setTool('Email attachment scanner'"), 'Email attachment scanning has an actionable dashboard card and local scanner handler');
+  ok(toolsDashboard.includes('Camera & microphone privacy') && toolsBridge.includes("setTool('Camera & microphone privacy'"), 'Camera/microphone privacy audit has an actionable dashboard card and Windows handlers');
+  ok(toolsDashboard.includes('Windows VPN connections') && toolsBridge.includes("setTool('Windows VPN connections'"), 'Windows VPN profile management has an actionable dashboard card and Windows handlers');
+  ok(!toolsBridge.includes('Not in this version') && !toolsDashboard.includes('Not implemented in this build'), 'Former coming-soon protection switches are removed instead of presented as inactive controls');
   const preloadText = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
   const mainText = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const ipcChannels = ['attachments:scan','vpn:list','vpn:connect','vpn:disconnect','vpn:settings','privacy:audit','privacy:open'];
@@ -556,8 +573,10 @@ ok(nativeClient.includes('process.resourcesPath') && nativeClient.includes('Mars
 ok(fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8').includes('nativeServiceCard') && uiBridge.includes("call('native-service:status')"), 'Dashboard displays the actual native service connection state');
 
 const mainSourceForStartup = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8');
-ok(mainSourceForStartup.includes('try {\n    await Q.init') && mainSourceForStartup.includes('Quarantine unavailable') &&
-  mainSourceForStartup.includes("H('quar:status'") && mainSourceForStartup.includes("}).catch(error => {\n  console.error('[MarshAntiVirus] Fatal startup error:'"),
+ok(/try\s*\{\s*await Q\.init\(/.test(mainSourceForStartup) &&
+  mainSourceForStartup.includes('Quarantine unavailable') &&
+  mainSourceForStartup.includes("H('quar:status'") &&
+  /\}\)\.catch\(error\s*=>\s*\{\s*console\.error\('\[MarshAntiVirus\] Fatal startup error:'/.test(mainSourceForStartup),
   'Quarantine key failures no longer prevent dashboard startup and fatal startup errors are handled');
 
 console.log(`\n${passed} checks passed`);

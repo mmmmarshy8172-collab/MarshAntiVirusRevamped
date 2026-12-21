@@ -2,6 +2,7 @@
 importScripts('rules.js');
 
 const ALARM = 'marsh-signed-definitions-refresh';
+const REFRESH_INTERVAL_MINUTES = 30;
 const DEFAULT_SIGNED_FEED_URL = 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/';
 const MAX_BUNDLE_BYTES = 30 * 1024 * 1024;
 const MAX_VALIDITY_MS = 366 * 24 * 60 * 60 * 1000;
@@ -95,22 +96,23 @@ async function refreshFeed() {
     const rules = MarshRules.makeRules(payload.blockedDomains);
     const current = await chrome.declarativeNetRequest.getDynamicRules();
     await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map(rule => rule.id), addRules: rules });
-    const status = { ok: true, rules: rules.length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
+    const status = { ok: true, rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
     await chrome.storage.local.set({ marshStatus: status, highestSequence: payload.sequence, highestBundleDigest: bundleDigest });
     return status;
   } catch (error) {
-    const status = { ok: false, rules: (await chrome.declarativeNetRequest.getDynamicRules()).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
+    const currentRules = await chrome.declarativeNetRequest.getDynamicRules();
+    const status = { ok: false, rules: currentRules.length, navigationRules: currentRules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
     await chrome.storage.local.set({ marshStatus: status });
     return status;
   } finally { clearTimeout(timer); }
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  chrome.alarms.create(ALARM, { periodInMinutes: REFRESH_INTERVAL_MINUTES });
   refreshFeed().catch(() => {});
 });
 chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  chrome.alarms.create(ALARM, { periodInMinutes: REFRESH_INTERVAL_MINUTES });
   refreshFeed().catch(() => {});
 });
 chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) refreshFeed().catch(() => {}); });
@@ -130,7 +132,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message && message.type === 'refresh') { refreshFeed().then(sendResponse).catch(error => sendResponse({ ok: false, error: String(error.message || error) })); return true; }
   if (message && message.type === 'status') {
     Promise.all([chrome.storage.local.get(['marshStatus', 'bundleUrl']), chrome.declarativeNetRequest.getDynamicRules()])
-      .then(([data, rules]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), rules: rules.length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
+      .then(([data, rules]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), rules: rules.length, navigationRules: rules.filter(rule => Array.isArray(rule.condition.resourceTypes) && rule.condition.resourceTypes.includes('main_frame')).length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
       .catch(error => sendResponse({ ok: false, error: String(error.message || error) }));
     return true;
   }
