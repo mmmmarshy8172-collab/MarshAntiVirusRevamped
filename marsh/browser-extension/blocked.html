@@ -4,29 +4,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Website blocked · Marsh Web Protection</title>
+  <title>You are Marsh-Secured</title>
   <link rel="stylesheet" href="blocked.css">
 </head>
 <body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
   <main class="shell">
     <header class="brand">
-      <img src="icons/marsh-128.png" alt="">
-      <span>MARSH <small>WEB PROTECTION</small></span>
+      <img src="icons/marsh-128.png" alt="Marsh logo">
+      <span class="brand-name">MARSH<small>WEB PROTECTION</small></span>
+      <span class="live"><i></i> PROTECTION ACTIVE</span>
     </header>
-    <section class="panel" aria-labelledby="heading">
-      <div class="shield" aria-hidden="true">!</div>
-      <p class="eyebrow">PROTECTION ACTIVE</p>
-      <h1 id="heading">Website blocked</h1>
-      <p class="lead">Marsh stopped this page from opening.</p>
-      <div class="reason">
-        <strong>Why was this blocked?</strong>
-        <p>This website matches a domain in Marsh’s verified, digitally signed threat list. The page was blocked to help protect your device and information.</p>
+
+    <section class="glass-panel" aria-labelledby="heading">
+      <div class="topline"><span class="shield" aria-hidden="true">✓</span><span>THREAT PREVENTED</span></div>
+      <p class="eyebrow">YOUR BROWSER IS PROTECTED</p>
+      <h1 id="heading">You are<br><span>Marsh-Secured.</span></h1>
+      <p class="subtitle">Marsh stopped a potentially harmful website before it could load.</p>
+
+      <div class="site-card">
+        <div class="site-icon" aria-hidden="true">↗</div>
+        <div class="site-copy">
+          <span class="site-label">WEBSITE BLOCKED</span>
+          <strong id="blocked-site">Identifying website…</strong>
+        </div>
+        <span class="blocked-pill">BLOCKED</span>
       </div>
-      <p class="status"><span></span> Connection blocked by Marsh Web Protection</p>
-      <button id="back" type="button">Go back to safety</button>
-      <p class="footnote">If you believe this is a mistake, check for a protection-list update or contact the person who manages this device. Do not continue to the blocked site unless its safety has been independently verified.</p>
+
+      <div class="detail">
+        <span class="detail-dot"></span>
+        <p>This domain matched Marsh’s verified threat-protection list. The connection was blocked to help keep your device and information safe.</p>
+      </div>
+
+      <button id="back" type="button">Go back to safety <span aria-hidden="true">→</span></button>
+      <p class="footnote">If you believe this was a mistake, check for a protection-list update. Avoid visiting the blocked site until its safety has been independently verified.</p>
     </section>
-    <footer>MarshAntiVirus · Browser protection</footer>
+    <footer><span>MARSHANTIVIRUS</span><span>WEB PROTECTION · ACTIVE</span></footer>
   </main>
   <script src="blocked.js"></script>
 </body>
