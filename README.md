@@ -5,7 +5,7 @@ Private development repository for MarshAntiVirus.
 ## Project source
 
 The current source snapshot should be uploaded from the reviewed archive:
-`MarshAntiVirus-0.5.6-Cloudflare-Source.zip`
+`MarshAntiVirus-0.5.7-Cloudflare-Source.zip`
 
 Before extracting or committing source files, keep these out of Git:
 - Private signing keys (`private.pem`, `*.key`, private-key PEM files)
@@ -24,7 +24,7 @@ Public verification keys may be committed. Private signing keys must remain outs
 
 ## Browser extension
 
-The browser extension is maintained in `marsh/browser-extension` and is versioned with the desktop app. The 0.5.6 Windows CI workflow produces a separate `MarshAntiVirus-Web-Protection-0.5.6.zip` artifact for Chrome and Edge unpacked installation. It independently verifies signed definitions and provides domain-list blocking only; it is not full webpage phishing analysis.
+The browser extension is maintained in `marsh/browser-extension` and is versioned with the desktop app. The 0.5.7 Windows CI workflow produces a separate `MarshAntiVirus-Web-Protection-0.5.7.zip` artifact for Chrome and Edge unpacked installation. It independently verifies signed definitions and provides domain-list blocking only; it is not full webpage phishing analysis.
 
 ## Development
 
