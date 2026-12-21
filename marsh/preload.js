@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 // Renderer access is restricted to the channels used by the local UI.
 const INVOKE_CHANNELS = new Set([
-  'stats', 'log', 'settings:get', 'settings:set', 'app:admin', 'native-service:status',
+  'stats', 'log', 'settings:get', 'settings:set', 'app:admin', 'native-service:status', 'security:posture',
   'shield:get', 'shield:set', 'quar:status', 'quar:list', 'quar:add', 'quar:restore', 'quar:delete',
   'dlg:confirm', 'dlg:target', 'dlg:files', 'scan:cancel', 'scan:start',
   'tools:junk', 'tools:shred', 'tools:startup', 'tools:startupSet', 'tools:pwned', 'defender:status',
