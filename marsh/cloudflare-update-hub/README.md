@@ -38,9 +38,9 @@ Before enabling this endpoint in the Cloudflare dashboard:
 
 1. Open **Workers & Pages → marsh-update-hub → Settings → Variables and Secrets**.
 2. Add a secret named `GROQ_API_KEY` containing the Groq API key. Never put this key in GitHub source, a GitHub Actions variable, the extension, or a desktop app.
-3. Open **Settings → Bindings**, add a **Rate limiting** binding named `AI_RATE_LIMITER`, and configure a conservative limit such as 10 requests per 60 seconds per IP.
+3. The `AI_RATE_LIMITER` binding is defined in `wrangler.jsonc` (10 requests per 60 seconds, per IP, per Cloudflare location). Cloudflare's Workers rate-limit binding is configured through Wrangler, not the dashboard. The namespace ID `862741` must be unique in your Cloudflare account; if you already use it, replace it with another unused positive integer.
 4. Optionally add a text variable named `GROQ_MODEL` with a model ID currently enabled for your Groq account. If omitted, the Worker uses `llama-3.3-70b-versatile`.
-5. Deploy the Worker after adding the secret and binding.
+5. From the `marsh/cloudflare-update-hub` directory, deploy using Wrangler so the rate-limit binding is provisioned. Keep the existing `DEFINITIONS_SERVICE` binding configured for `muddy-unit-9c45` in the deployed Worker. Existing Worker secrets such as `GITHUB_TOKEN` should remain configured; confirm they are still present after deployment.
 
 The endpoint intentionally returns HTTP 503 when the API key or rate-limiting binding is missing. It returns 429 when the limit is reached. The extension keeps the original Marsh block active if Groq is unavailable. The hostname may be visible to Groq as part of the assessment request; users should be informed of this third-party processing.
 
