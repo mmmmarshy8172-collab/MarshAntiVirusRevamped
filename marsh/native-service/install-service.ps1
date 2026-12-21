@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $serviceName = 'MarshProtectionService'
-$programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+$programFiles = $env:ProgramW6432
+if ([string]::IsNullOrWhiteSpace($programFiles)) { $programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles) }
 $EXPECTED_SOURCE = [IO.Path]::GetFullPath((Join-Path $programFiles 'MarshAntiVirus\resources\native-service'))
 $actualSource = [IO.Path]::GetFullPath((Split-Path -LiteralPath $PSCommandPath -Parent))
 $serviceDirectory = Join-Path $programFiles 'MarshAntiVirus\Service'
