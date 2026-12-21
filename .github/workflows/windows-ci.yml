@@ -72,6 +72,13 @@ jobs:
             if ($version.FileVersion -notlike '0.5.7*' -or $version.ProductVersion -notlike '0.5.7*') {
               throw "$name has unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
             }
+            # The finished installer must not depend on a separately installed
+            # MSVC runtime. CMake sets MSVC_RUNTIME_LIBRARY to the static /MT CRT.
+            $dependencies = & dumpbin.exe /dependents $binary 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { throw "Could not inspect native dependencies for $name." }
+            if ($dependencies -match '(?i)(VCRUNTIME140|MSVCP140|VCRUNTIME140_1)\\.dll') {
+              throw "$name still depends on a separately installed Visual C++ runtime."
+            }
           }
 
       - name: Run regression tests
