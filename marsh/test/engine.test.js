@@ -19,6 +19,7 @@ const Archives = require('../engine/archives');
 const ProcessSignals = require('../engine/processSignals');
 const NativeService = require('../engine/nativeServiceClient');
 const PlatformSecurity = require('../engine/platformSecurity');
+const DriverAudit = require('../engine/driverAudit');
 const { EventEmitter } = require('events');
 const MarshRules = require('../browser-extension/rules');
 const zlib = require('zlib');
@@ -120,6 +121,79 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     postureDisabled.hvci === 'not-configured' && postureDisabled.vulnerableDriverBlocklist === 'disabled' &&
     postureDisabled.controlledFolderAccess === 'disabled' && postureDisabled.defender.networkProtection === 'disabled',
     'Platform posture distinguishes explicitly disabled protections from unavailable evidence');
+
+  const driverInventory = DriverAudit.normalizeInventory([
+    {
+      name: 'ExampleDriver',
+      displayName: 'Example Genuine Device Driver',
+      path: 'C:\\Windows\\System32\\drivers\\example.sys',
+      state: 'Running',
+      startMode: 'Boot',
+      provider: 'Example Hardware Ltd.',
+      signer: 'Example Hardware Ltd.',
+      version: '1.2.3.4',
+      pnpReportedSigned: true
+    },
+    {
+      name: 'ExampleDriverDuplicate',
+      displayName: 'Duplicate inventory record',
+      path: 'C:\\Windows\\System32\\drivers\\EXAMPLE.sys',
+      state: 'Stopped'
+    },
+    {
+      name: 'RemoteDriver',
+      path: '\\\\server\\share\\evil.sys',
+      state: 'Running'
+    }
+  ]);
+  ok(driverInventory.items.length === 1 &&
+    driverInventory.items[0].path === 'C:\\Windows\\System32\\drivers\\example.sys' &&
+    driverInventory.items[0].pnpReportedSigned === true,
+    'Driver inventory normalizes local system-driver paths and deduplicates records');
+  ok(DriverAudit.windowsDriverPath('\\\\server\\share\\remote.sys') === '' &&
+    DriverAudit.windowsDriverPath('relative\\driver.sys') === '',
+    'Driver inspection rejects UNC and relative paths instead of following them');
+  const genuineDriverAssessment = DriverAudit.assess(driverInventory.items[0], {
+    sha256: 'a'.repeat(64),
+    score: 0,
+    reasons: [],
+    signatureMatch: false,
+    authenticode: { status: 'Valid', subject: 'CN=Example Hardware Ltd.', verificationMethod: 'catalog-aware' }
+  });
+  ok(genuineDriverAssessment.classification === 'no-known-indicators' &&
+    genuineDriverAssessment.blocked === false && genuineDriverAssessment.quarantined === false &&
+    genuineDriverAssessment.stopped === false,
+    'A validly signed genuine-driver fixture is inspected and never blocked or quarantined');
+  const unsignedDriverAssessment = DriverAudit.assess(driverInventory.items[0], {
+    sha256: 'b'.repeat(64), score: 0, reasons: [], signatureMatch: false,
+    authenticode: { status: 'NotSigned', subject: '' }
+  });
+  ok(unsignedDriverAssessment.classification === 'signature-review' &&
+    unsignedDriverAssessment.blocked === false && unsignedDriverAssessment.quarantined === false,
+    'An unsigned driver is marked for review but is not treated as malware or blocked');
+  const signedHeuristicAssessment = DriverAudit.assess(driverInventory.items[0], {
+    sha256: 'c'.repeat(64), score: 45, reasons: ['Synthetic benign PE heuristic fixture'],
+    signatureMatch: false,
+    authenticode: { status: 'Valid', subject: 'CN=Example Hardware Ltd.' }
+  });
+  ok(signedHeuristicAssessment.classification === 'heuristic-review' &&
+    signedHeuristicAssessment.blocked === false && signedHeuristicAssessment.quarantined === false,
+    'A signed driver is still inspected for content indicators without automatic enforcement');
+  const exactDriverMatch = DriverAudit.assess(driverInventory.items[0], {
+    sha256: 'd'.repeat(64), score: 100, reasons: ['Exact synthetic test hash'],
+    signatureMatch: true,
+    authenticode: { status: 'Valid', subject: 'CN=Example Hardware Ltd.' }
+  });
+  ok(exactDriverMatch.classification === 'known-malware-hash-match' &&
+    exactDriverMatch.blocked === false && exactDriverMatch.quarantined === false &&
+    exactDriverMatch.stopped === false,
+    'An exact driver hash match raises an urgent alert without changing the installed driver');
+  const driverSummary = DriverAudit.summarize([
+    genuineDriverAssessment, unsignedDriverAssessment, signedHeuristicAssessment, exactDriverMatch
+  ], 4, false);
+  ok(driverSummary.counts.inspected === 4 && driverSummary.counts.knownMalwareHashMatches === 1 &&
+    driverSummary.counts.signatureReviews === 1 && driverSummary.counts.heuristicReviews === 1,
+    'Driver audit summary separates detections from signature and heuristic review states');
 
   // Native service protocol tests use a deterministic fake pipe; live Windows integration is covered by test-native-service.ps1.
   const nativeFile = write('native-service/signed-test.exe', 'test bytes');
