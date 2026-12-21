@@ -152,10 +152,13 @@ async function proxyDefinitions(env) {
     const upstream = await fetch(parsed.href, {
       method: 'GET',
       headers: { Accept: 'application/json' },
-      redirect: 'error',
+      redirect: 'manual',
       cache: 'no-store',
       cf: { cacheTtl: 0, cacheEverything: false }
     });
+    if (upstream.status >= 300 && upstream.status < 400) {
+      return response('Definition origin returned an unexpected redirect; refusing to follow it.', 502, { 'Cache-Control': 'no-store' });
+    }
     if (!upstream.ok) return response(`Definition origin returned HTTP ${upstream.status}`, 502, { 'Cache-Control': 'no-store' });
     const upstreamType = upstream.headers.get('content-type') || '';
     if (!/^application\/json(?:\s*;|$)/i.test(upstreamType)) {
