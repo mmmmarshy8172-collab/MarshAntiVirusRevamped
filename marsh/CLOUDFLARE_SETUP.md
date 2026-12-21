@@ -8,7 +8,7 @@ This setup uses a Cloudflare Worker as a small authenticated download proxy for 
 - `/metadata/latest.json` reports the latest published GitHub Release and its approved assets.
 - `/source/<MarshAntiVirus-*.zip>` streams a source ZIP attached to the latest release.
 - `/releases/<MarshAntiVirus-*.exe|*.blockmap|*.yml|*.yaml|*.zip>` streams an installer or another approved release asset.
-- `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP.
+- `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP, such as `MarshAntiVirus-Web-Protection-0.5.6.zip`.
 
 ## A. Prepare GitHub
 
@@ -19,6 +19,7 @@ This setup uses a Cloudflare Worker as a small authenticated download proxy for 
 5. When ready to publish, create a GitHub Release and attach reviewed files named with the `MarshAntiVirus-` prefix, for example:
    - `MarshAntiVirus-0.5.6-Source.zip`
    - `MarshAntiVirus-Setup-0.5.6.exe`
+   - `MarshAntiVirus-Web-Protection-0.5.6.zip` (the separately built Chrome/Edge extension package)
    - `MarshAntiVirus-Setup-0.5.6.exe.blockmap` (only if your build creates one)
 
 Do not attach private signing keys, API tokens, passwords, or user data. Review the ZIP contents before publishing.
@@ -71,7 +72,7 @@ The current source defaults to your original live feed URL until you configure t
 - The Worker only distributes definitions. It never signs or modifies them. The upstream feed must return the exact signed JSON bundle.
 - The Worker has no public upload method. Publish assets through GitHub Releases using your authenticated account.
 - Hosting a ZIP or installer does not automatically install it. The current application has no complete in-app application auto-updater; releases are downloadable through the Worker only.
-- The browser extension blocks domains in a valid signed bundle. It does not yet perform complete webpage-content phishing analysis.
+- The browser extension is version 0.5.6 and blocks domains in a valid signed bundle. It refreshes the feed every 30 minutes and on browser startup/extension installation. It does not yet perform complete webpage-content phishing analysis.
 - This is supplemental protection, not a certified antivirus replacement. Keep Microsoft Defender enabled.
 
 ## F. Signing-key warning
