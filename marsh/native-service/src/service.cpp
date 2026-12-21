@@ -25,7 +25,7 @@
 namespace {
 constexpr wchar_t kServiceName[] = L"MarshProtectionService";
 constexpr wchar_t kPipeName[] = L"\\\\.\\pipe\\MarshAV_IPC";
-constexpr char kVersion[] = "0.5.10";
+constexpr char kVersion[] = "0.5.11";
 constexpr size_t kMaxRequestBytes = 16384;
 constexpr DWORD kMaxAuthenticodeFileBytes = 1024u * 1024u * 1024u;
 constexpr DWORD kPipeIoTimeoutMs = 10000;
