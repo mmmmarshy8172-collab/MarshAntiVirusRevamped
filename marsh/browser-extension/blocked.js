@@ -8,14 +8,24 @@ const aiSummary = document.getElementById('ai-summary');
 const aiIndicators = document.getElementById('ai-indicators');
 const ASSESSMENT_URL = 'https://marsh-update-hub.mmmmarshy8172.workers.dev/ai/site-assessment';
 
-function getBlockedSite() {
+async function getBlockedSite() {
+  // Ask the service worker for the URL captured before the DNR redirect.
+  // This is more reliable than document.referrer, which is commonly empty
+  // on extension redirect pages.
+  try {
+    const tab = await chrome.tabs.getCurrent();
+    if (tab && Number.isInteger(tab.id)) {
+      const result = await chrome.runtime.sendMessage({ type: 'get-blocked-host', tabId: tab.id });
+      if (result && typeof result.hostname === 'string' && result.hostname) return result.hostname;
+    }
+  } catch { /* Fall back to referrer for browsers without the tab context. */ }
   try {
     const referrer = document.referrer;
     if (referrer) {
       const parsed = new URL(referrer);
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.hostname.toLowerCase();
     }
-  } catch { /* Use safe fallback. */ }
+  } catch { /* No usable source was provided. */ }
   return '';
 }
 
@@ -72,9 +82,13 @@ async function assess(hostname) {
   }
 }
 
-const blockedHost = getBlockedSite();
-siteLabel.textContent = blockedHost || 'Blocked website (address unavailable)';
-assess(blockedHost);
+getBlockedSite().then(blockedHost => {
+  siteLabel.textContent = blockedHost || 'Blocked website (address unavailable)';
+  assess(blockedHost);
+}).catch(() => {
+  siteLabel.textContent = 'Blocked website (address unavailable)';
+  assess('');
+});
 
 backButton.addEventListener('click', () => {
   if (history.length > 1) history.back();
