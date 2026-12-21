@@ -481,7 +481,7 @@ ok(uiBridge.includes('Promise.allSettled') && uiBridge.includes("call('quar:stat
 ok(uiBridge.includes('Secure preload bridge is unavailable') && uiBridge.includes('Application bridge unavailable'), 'Dashboard reports a missing preload bridge instead of silently remaining in a loading state');
 ok(allowedChannels.has('defs:signed') && !allowedChannels.has('defs:hashes') && !allowedChannels.has('defs:malwarebazaar'), 'Preload exposes signed updates but no obsolete unsigned update routes');
 ok(allowedChannels.has('quar:status') && mainChannels.has('quar:status'), 'Quarantine status is explicitly exposed and handled for dashboard diagnostics');
-ok(uiHtml.includes("b.disabled=true") && uiBridge.includes("b.disabled = false"), 'Tool actions remain disabled until the secure application bridge wires their implementations');
+ok(uiBridge.includes("button.disabled = true") && uiBridge.includes("b.disabled = false"), 'Tool actions remain disabled until the secure application bridge wires their implementations');
 
 
   // Optional tools must expose real, constrained integrations rather than fake switches.
