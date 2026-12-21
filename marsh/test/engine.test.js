@@ -710,7 +710,7 @@ ok(pkg.version === '0.5.11', 'Release package uses version 0.5.11');
 ok(pkg.devDependencies['electron-builder'] === '27.0.0-alpha.18' && pkg.overrides['electron-winstaller'] === '5.4.4' && pkg.overrides['@electron/rebuild']['node-gyp'] === '^13.2.0', 'Build toolchain uses the patched prerelease dependency set');
 ok(Array.isArray(pkg.build.fileOptions.files) && Array.isArray(pkg.build.fileOptions.extraResources) && !Object.hasOwn(pkg.build, 'files') && !Object.hasOwn(pkg.build, 'extraResources'), 'Electron Builder v27 fileOptions migration is complete');
 ok(pkg.scripts.audit.includes('--audit-level=moderate'), 'Dependency audit gate blocks moderate and higher advisories');
-ok(uiHtml.includes('Your Device is Marsh-Secured') && uiBridge.includes('Your Device is Marsh-Secured'), 'Dashboard uses the requested Marsh-Secured headline');
+ok(uiBridge.includes('Supplemental protection active') && !uiHtml.includes('Your Device is Marsh-Secured') && !uiBridge.includes('Your Device is Marsh-Secured'), 'Dashboard reports supplemental protection without claiming the device is fully secured');
 for (const asset of ['logo-mark.png', 'shield-mark.png', 'icon.png', 'icon.ico']) {
   ok(fs.existsSync(path.join(__dirname, '../assets', asset)) && fs.statSync(path.join(__dirname, '../assets', asset)).size > 1000, `Brand asset exists: ${asset}`);
 }
