@@ -469,7 +469,8 @@ $ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running'
     Number(raw.totalReported || 0) > raw.drivers.length;
   return {
     generatedAt: new Date().toISOString(),
-    inventorySource: 'Windows Win32_SystemDriver and Win32_PnPSignedDriver',
+    inventorySource: 'Windows Win32_SystemDriver plus exact Win32_PnPSignedDriverCIMDataFile binary associations',
+    pnpAssociationAvailable: raw.pnpAssociationAvailable === true,
     totalReported: Number.isFinite(Number(raw.totalReported)) ? Number(raw.totalReported) : inventory.totalReported,
     returned: sorted.length,
     truncated: inventoryTruncated,
@@ -477,7 +478,8 @@ $ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running'
     summary: DriverAudit.summarize(sorted, Number(raw.totalReported) || inventory.totalReported,
       inventoryTruncated),
     notes: [
-      'This audit inspects registered Windows driver service images (.sys) using local hashes, bounded PE inspection, and Windows catalog-aware signature status.',
+      'This audit inspects registered Windows driver service images and Plug-and-Play-associated .sys package binaries using exact WMI driver-to-file associations, local hashes, bounded PE inspection, and Windows catalog-aware signature status.',
+      'PnP metadata is joined by exact binary path, not merely by matching a driver filename. Conflicting provider/signer metadata is marked ambiguous rather than trusted.',
       'Valid signatures and known publishers do not exempt driver contents from inspection.',
       'Unsigned, unfamiliar, old, or heuristic-flagged drivers are not automatically blocked, stopped, disabled, changed, or quarantined.',
       'The scan is not proof of safety and does not replace Windows Code Integrity, Microsoft Defender, or the Microsoft vulnerable-driver blocklist.'
