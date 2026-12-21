@@ -1,0 +1,106 @@
+{
+  "name": "marsh-antivirus",
+  "productName": "MarshAntiVirus",
+  "version": "0.5.6",
+  "description": "MarshAntiVirus: supplemental Windows protection with native service foundation, signed threat intelligence and local security tools",
+  "main": "main.js",
+  "author": "Marsh",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/engine.test.js",
+    "check": "node --check cloudflare-update-hub/src/index.mjs && node --check cloudflare-update-hub/test-worker.mjs && node cloudflare-update-hub/test-worker.mjs && node --check engine/nativeServiceClient.js && node --check main.js && node --check preload.js && node --check app/bridge.js && node --check engine/store.js && node --check engine/secretStore.js && node --check engine/electronSafeStorage.js && node --check engine/vault.js && node --check engine/scanner.js && node --check engine/defs.js && node --check engine/archives.js && node --check engine/pe.js && node --check engine/authenticode.js && node --check engine/processSignals.js && node --check engine/realtime.js && node --check engine/tools.js && node --check test/engine.test.js && node --check engine/quarantine.js && node --check browser-extension/background.js && node --check browser-extension/rules.js && node --check browser-extension/popup.js && node --check tools/generate-definition-keys.js && node --check tools/sign-definitions.js && node tools/check-native-service.js && node tools/check-definition-trust.js",
+    "audit": "npm audit --audit-level=moderate",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "keys:generate": "node tools/generate-definition-keys.js",
+    "definitions:sign": "node tools/sign-definitions.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "27.0.0-alpha.18"
+  },
+  "build": {
+    "appId": "com.marsh.antivirus",
+    "productName": "MarshAntiVirus",
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "requestedExecutionLevel": "asInvoker"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": false,
+      "perMachine": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "allowElevation": true,
+      "include": "build/installer.nsh"
+    },
+    "asar": true,
+    "artifactName": "MarshAntiVirus-Setup-${version}.${ext}",
+    "fileOptions": {
+      "files": [
+        "main.js",
+        "preload.js",
+        "engine/**",
+        "app/**",
+        "assets/**"
+      ],
+      "extraResources": [
+        {
+          "from": "browser-extension",
+          "to": "browser-extension",
+          "filter": [
+            "**/*"
+          ]
+        },
+        {
+          "from": "native-service/bin/MarshProtectionService.exe",
+          "to": "native-service/MarshProtectionService.exe"
+        },
+        {
+          "from": "native-service/bin/MarshProtectionClient.exe",
+          "to": "native-service/MarshProtectionClient.exe"
+        },
+        {
+          "from": "native-service/install-service.bat",
+          "to": "native-service/install-service.bat"
+        },
+        {
+          "from": "native-service/uninstall-service.bat",
+          "to": "native-service/uninstall-service.bat"
+        },
+        {
+          "from": "native-service/test-native-service.ps1",
+          "to": "native-service/test-native-service.ps1"
+        },
+        {
+          "from": "native-service/remove-service.ps1",
+          "to": "native-service/remove-service.ps1"
+        }
+      ]
+    }
+  },
+  "allowScripts": {
+    "electron-winstaller": true
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "overrides": {
+    "electron-winstaller": "5.4.4",
+    "@electron/rebuild": {
+      "node-gyp": "^13.2.0"
+    }
+  }
+}

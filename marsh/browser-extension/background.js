@@ -1,0 +1,138 @@
+'use strict';
+importScripts('rules.js');
+
+const ALARM = 'marsh-signed-definitions-refresh';
+const DEFAULT_SIGNED_FEED_URL = 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/';
+const MAX_BUNDLE_BYTES = 30 * 1024 * 1024;
+const MAX_VALIDITY_MS = 366 * 24 * 60 * 60 * 1000;
+
+function b64ToBytes(value) {
+  const raw = atob(value);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+function pemToBytes(pem) {
+  const body = String(pem).replace(/-----BEGIN PUBLIC KEY-----|-----END PUBLIC KEY-----|\s/g, '');
+  return b64ToBytes(body);
+}
+function canonical(bundle) {
+  const hashes = MarshRules.normalizeHashes(bundle.hashes || []);
+  const allowlistHashes = MarshRules.normalizeHashes(bundle.allowlistHashes || []);
+  const trustedPublisherThumbprints = MarshRules.normalizeThumbprints(bundle.trustedPublisherThumbprints || []);
+  const blockedDomains = MarshRules.normalizeDomains(bundle.blockedDomains || []);
+  return {
+    format: 'marsh-definition-bundle-v1',
+    keyId: String(bundle.keyId || ''),
+    sequence: Number(bundle.sequence),
+    issuedAt: Number(bundle.issuedAt),
+    expiresAt: Number(bundle.expiresAt),
+    hashes,
+    allowlistHashes,
+    trustedPublisherThumbprints,
+    blockedDomains
+  };
+}
+async function verifySignedBundle(text) {
+  if (new TextEncoder().encode(text).length > MAX_BUNDLE_BYTES) throw new Error('Signed bundle is too large.');
+  let bundle;
+  try { bundle = JSON.parse(text); } catch { throw new Error('Definition bundle is not valid JSON.'); }
+  if (!bundle || bundle.format !== 'marsh-definition-bundle-v1' || typeof bundle.signature !== 'string') throw new Error('Definition bundle signature is missing.');
+  const keyResponse = await fetch(chrome.runtime.getURL('trusted-definition-key.pem'));
+  if (!keyResponse.ok) throw new Error('The extension does not contain a pinned definition public key.');
+  const spki = pemToBytes(await keyResponse.text());
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', spki));
+  const keyId = [...digest.slice(0, 8)].map(value => value.toString(16).padStart(2, '0')).join('');
+  const payload = canonical(bundle);
+  if (payload.keyId !== keyId) throw new Error('Bundle signing key does not match the extension trust key.');
+  if (!Number.isSafeInteger(payload.sequence) || payload.sequence < 1 || !Number.isSafeInteger(payload.issuedAt) || !Number.isSafeInteger(payload.expiresAt)) throw new Error('Bundle metadata is invalid.');
+  if (payload.issuedAt > Date.now() + 300000 || payload.expiresAt <= Date.now() || payload.expiresAt - payload.issuedAt > MAX_VALIDITY_MS) throw new Error('Bundle is expired or has an invalid validity period.');
+  const key = await crypto.subtle.importKey('spki', spki, { name: 'Ed25519' }, false, ['verify']);
+  const signature = b64ToBytes(bundle.signature);
+  if (signature.length !== 64) throw new Error('Bundle signature has an invalid length.');
+  const valid = await crypto.subtle.verify('Ed25519', key, signature, new TextEncoder().encode(JSON.stringify(payload)));
+  if (!valid) throw new Error('Ed25519 signature verification failed.');
+  const bundleDigest = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))].map(x => x.toString(16).padStart(2, '0')).join('');
+  return { payload, bundleDigest };
+}
+
+async function refreshFeed() {
+  const stored = await chrome.storage.local.get(['bundleUrl', 'highestSequence', 'highestBundleDigest']);
+  const url = String(stored.bundleUrl || DEFAULT_SIGNED_FEED_URL).trim();
+  let parsed;
+  try { parsed = new URL(url); } catch { throw new Error('Signed bundle URL is invalid.'); }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Signed bundle URL must use HTTPS.');
+  const permitted = await chrome.permissions.contains({ origins: [parsed.origin + '/*'] });
+  if (!permitted) throw new Error('Grant the extension permission to access the signed bundle host.');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch(parsed.href, { cache: 'no-store', redirect: 'error', signal: controller.signal });
+    if (!response.ok) throw new Error(`Signed definitions returned HTTP ${response.status}`);
+    const declared = Number(response.headers.get('content-length') || 0);
+    if (declared > MAX_BUNDLE_BYTES) throw new Error('Signed bundle is larger than the allowed size.');
+    if (!response.body || !response.body.getReader) throw new Error('Streaming response support is required.');
+    const reader = response.body.getReader();
+    const chunks = []; let total = 0;
+    try {
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > MAX_BUNDLE_BYTES) { await reader.cancel(); throw new Error('Signed bundle is larger than the allowed size.'); }
+        chunks.push(part.value);
+      }
+    } finally { reader.releaseLock(); }
+    const all = new Uint8Array(total); let offset = 0;
+    for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(all);
+    const { payload, bundleDigest } = await verifySignedBundle(text);
+    const previousSequence = Number(stored.highestSequence || 0);
+    if (payload.sequence < previousSequence || (payload.sequence === previousSequence && stored.highestBundleDigest && stored.highestBundleDigest !== bundleDigest)) {
+      throw new Error('A definition rollback or same-sequence replacement was rejected.');
+    }
+    if (payload.blockedDomains.length > MarshRules.MAX_RULES) throw new Error(`Signed bundle has ${payload.blockedDomains.length} domains; this extension build supports at most ${MarshRules.MAX_RULES}.`);
+    const rules = MarshRules.makeRules(payload.blockedDomains);
+    const current = await chrome.declarativeNetRequest.getDynamicRules();
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: current.map(rule => rule.id), addRules: rules });
+    const status = { ok: true, rules: rules.length, sequence: payload.sequence, expiresAt: payload.expiresAt, updatedAt: Date.now(), error: '' };
+    await chrome.storage.local.set({ marshStatus: status, highestSequence: payload.sequence, highestBundleDigest: bundleDigest });
+    return status;
+  } catch (error) {
+    const status = { ok: false, rules: (await chrome.declarativeNetRequest.getDynamicRules()).length, updatedAt: Date.now(), error: String(error.message || error).slice(0, 500) };
+    await chrome.storage.local.set({ marshStatus: status });
+    return status;
+  } finally { clearTimeout(timer); }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  refreshFeed().catch(() => {});
+});
+chrome.runtime.onStartup.addListener(() => {
+  chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  refreshFeed().catch(() => {});
+});
+chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) refreshFeed().catch(() => {}); });
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message && message.type === 'set-url' && typeof message.url === 'string') {
+    let parsed;
+    try { parsed = new URL(message.url); if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.href.length > 2048) throw new Error('Use an HTTPS URL without embedded credentials.'); }
+    catch (error) { sendResponse({ ok: false, error: error.message }); return false; }
+    chrome.permissions.contains({ origins: [parsed.origin + '/*'] }).then(async permitted => {
+      if (!permitted) throw new Error('Grant access to this host from the extension popup first.');
+      await chrome.storage.local.set({ bundleUrl: parsed.href });
+      const status = await refreshFeed();
+      sendResponse({ ok: true, status });
+    }).catch(error => sendResponse({ ok: false, error: String(error.message || error) }));
+    return true;
+  }
+  if (message && message.type === 'refresh') { refreshFeed().then(sendResponse).catch(error => sendResponse({ ok: false, error: String(error.message || error) })); return true; }
+  if (message && message.type === 'status') {
+    Promise.all([chrome.storage.local.get(['marshStatus', 'bundleUrl']), chrome.declarativeNetRequest.getDynamicRules()])
+      .then(([data, rules]) => sendResponse({ ...(data.marshStatus || { ok: false, updatedAt: null, error: 'Grant host permission and run the first signed update.' }), rules: rules.length, bundleUrl: data.bundleUrl || DEFAULT_SIGNED_FEED_URL }))
+      .catch(error => sendResponse({ ok: false, error: String(error.message || error) }));
+    return true;
+  }
+  return false;
+});

@@ -1,0 +1,12 @@
+MarshAntiVirus 0.5.5 — UI repair verification
+
+npm test: 155 checks passed
+npm run check: passed
+JavaScript syntax: passed
+CSP inline script hash: quoted and verified against the exact inline script
+CSS grid placement: main area row 1; navigation row 2
+Dashboard refresh: independent Promise.allSettled requests and retry control
+Preload: quarantine status route explicitly allowlisted and registered
+
+Not run: live Windows GUI launch, full Electron installer build, or live service installation.
+The existing npm audit advisories in the Electron Builder dependency tree remain a separate release blocker.

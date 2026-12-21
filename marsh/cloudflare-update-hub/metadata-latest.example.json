@@ -1,0 +1,9 @@
+{
+  "product": "MarshAntiVirus",
+  "version": "0.5.6",
+  "channel": "manual-download",
+  "publishedAt": "2026-12-20T00:00:00Z",
+  "sourcePath": "/source/MarshAntiVirus-0.5.6-Cloudflare-Source.zip",
+  "installerPath": "/releases/MarshAntiVirus-Setup-0.5.6.exe",
+  "notes": "Example release information only. The current desktop application does not automatically install releases from this metadata."
+}

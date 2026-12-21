@@ -1,0 +1,20 @@
+MARSHANTIVIRUS OFFICIAL CLOUDFLARE FEED
+
+Existing signed feed origin:
+https://muddy-unit-9c45.mmmmarshy8172.workers.dev/
+
+The app is configured to use this HTTPS JSON endpoint by default. It pins an Ed25519 public verification key and rejects invalid signatures, expired bundles, key mismatches and ordinary sequence rollback. A website URL does not make arbitrary signing keys trusted.
+
+Refresh schedule in this source package:
+- Desktop app: checks for a newer signed bundle at most every 15 minutes.
+- Browser extension: checks every 30 minutes and at browser startup/extension update.
+- Manual refresh remains available.
+
+For a single URL that also serves source ZIPs and releases, deploy the included cloudflare-update-hub Worker and bind it to a private R2 bucket. Follow CLOUDFLARE_SETUP.md. The hub proxies the existing live signed-definition Worker unchanged and serves source/release objects from R2.
+
+SECURITY:
+- Keep the R2 bucket private; do not enable public r2.dev access for this setup.
+- The hub Worker accepts GET/OPTIONS only; it has no public upload route. Upload files using the authenticated Cloudflare dashboard.
+- Never upload the private signing key to the project ZIP, installer, Git, R2, or public Worker source.
+- A private key previously uploaded to chat must be considered exposed. Rotate it locally before a public release, pin the new public key in both app and extension, and update the trusted signing process.
+- Do not deploy to production until a freshly signed bundle from the rotated key is verified by both the desktop app and extension.

@@ -1,0 +1,17 @@
+MarshAntiVirus 0.5.4 — Test Isolation Fix
+
+Changes
+- Fixed the "missing pinned public key" regression test.
+- The test explicitly supplies a nonexistent test-only publicKeyPath, so a legitimate public key installed in the source tree cannot invalidate the negative test.
+- Added an explicit synchronous assertion that bundle verification fails closed when no public key is configured.
+- Updated package-version assertions and native static-check version gate to 0.5.4.
+- Production key-loading behaviour and all real key material are unchanged.
+
+Verification performed in this environment
+- Node engine regression suite: passed (see output).
+- JavaScript syntax checks for changed test and native checker: passed.
+- Native service static package checker: passed.
+
+Not verified here
+- Windows C++ compilation, Windows service installation, Named Pipe ACLs on a live Windows host, npm audit after a networked dependency install, or Electron installer creation.
+- This package is source code, not a compiled Windows installer.

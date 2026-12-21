@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Marsh Web Protection</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header><img src="icons/marsh-48.png" alt=""><div><strong>Marsh Web Protection</strong><small>Signed domain blocking</small></div></header>
+  <main>
+    <p id="state">Checking protection status…</p>
+    <label for="url">Signed definitions URL (HTTPS)</label>
+    <input id="url" type="url" placeholder="https://muddy-unit-9c45.mmmmarshy8172.workers.dev/" autocomplete="off">
+    <button id="save">Enable updates and verify signed definitions</button>
+    <dl><dt>Blocking rules active</dt><dd id="domains">—</dd><dt>Verified sequence</dt><dd id="sequence">—</dd><dt>Last update</dt><dd id="updated">—</dd></dl>
+    <button id="refresh">Verify and update signed rules</button>
+    <p class="note">The official Marsh feed is prefilled. Only a valid Ed25519-signed bundle from the public key pinned in this extension is accepted; the URL does not make arbitrary signing keys trusted. This extension blocks the domains in that bundle; it is not full phishing or content inspection.</p>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

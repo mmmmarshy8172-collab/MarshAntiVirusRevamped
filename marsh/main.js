@@ -1,0 +1,831 @@
+
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, Notification, Tray, Menu, nativeImage, clipboard, safeStorage, shell } = require('electron');
+const path = require('path'), fs = require('fs'), os = require('os');
+const { fileURLToPath } = require('url');
+app.setName('MarshAntiVirus');
+if (process.platform === 'win32') app.setAppUserModelId('com.marsh.antivirus');
+if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
+
+const store = require('./engine/store'), defs = require('./engine/defs'), sc = require('./engine/scanner');
+const Q = require('./engine/quarantine'), T = require('./engine/tools'), V = require('./engine/vault'), RT = require('./engine/realtime');
+const SecretStore = require('./engine/secretStore');
+const SafeStorageAdapters = require('./engine/electronSafeStorage');
+const ProcessSignals = require('./engine/processSignals');
+const NativeService = require('./engine/nativeServiceClient');
+
+let win, tray, quitting = false, cancel = false, scanning = false, ud, secretStore, quarantineInitError = null;
+const fw = RT.files();
+let stopRansom = () => {}, stopUsb = () => {};
+
+const send = (ch, d) => {
+  if (win && !win.isDestroyed()) win.webContents.send(ch, d);
+};
+
+const S = () => ({
+  ...store.get().settings,
+  vtKey: secretStore ? secretStore.get('vtKey') : '',
+  mbKey: secretStore ? secretStore.get('mbKey') : ''
+});
+
+const icon = () => nativeImage.createFromPath(path.join(__dirname, 'assets', 'icon.png'));
+
+function evt(kind, title, detail, popup) {
+  store.log(kind, title, detail);
+  send('event', { kind, title });
+  if (popup && Notification.isSupported()) new Notification({ title, body: detail || '', icon: icon() }).show();
+}
+
+async function handle(r, auto) {
+  const reasons = r.reasons.join('; ');
+  const displayFile = r.displayFile || r.file;
+
+  // Only a direct SHA-256 definition match is auto-contained.
+  // Third-party reputation is advisory.
+  if (sc.shouldAutoQuarantine(r)) {
+    if (quarantineInitError) {
+      evt('warn', 'Known malware match detected but quarantine is unavailable', `${displayFile}: the protected quarantine key could not be opened. The file was not changed.`, auto);
+      return { quarantined: false, error: 'Quarantine is unavailable; the original file was left in place.' };
+    }
+
+    try {
+      const item = await Q.add(r.file, reasons || 'Known malware signature', r.score, r.sha256);
+      store.get().stats.threats++;
+      evt('threat', 'Signature match quarantined', `${path.basename(displayFile)}: ${reasons}`, auto);
+      return { quarantined: true, id: item.id };
+    } catch (error) {
+      evt('warn', 'Signature match could not be quarantined', `${displayFile}: ${error.message}`, auto);
+      return { quarantined: false, error: error.message };
+    }
+  }
+
+  if (r.testSample) {
+    evt('info', 'EICAR test sample detected', `${path.basename(displayFile)} is a harmless antivirus test file.`, auto);
+  } else {
+    evt('warn', 'Potentially suspicious file', `${displayFile}: ${reasons}`, auto);
+  }
+
+  return { quarantined: false };
+}
+
+/* ---- shields ---- */
+const wdirs = () => {
+  const h = require('os').homedir();
+  return [
+    path.join(h, 'Downloads'),
+    path.join(h, 'Desktop'),
+    path.join(h, 'Documents'),
+    require('os').tmpdir()
+  ].filter(fs.existsSync);
+};
+
+async function shield(id, on) {
+  const s = S().shields;
+
+  if (id === 'realtime') {
+    if (on) {
+      const status = fw.start(wdirs(), async p => {
+        const r = await sc.inspect(p, {
+          heur: S().shields.heur,
+          vtKey: S().vtKey,
+          mbKey: S().mbKey
+        }).catch(() => null);
+
+        store.get().stats.files++;
+        store.save();
+
+        if (r && r.score >= 40) await handle(r, true);
+      }, p => sc.isAppPath(p) || RT.isCanaryPath(p));
+
+      if (!status.watching) throw new Error('No supported user folders could be monitored. Real-time monitoring was not enabled.');
+      if (status.failed) evt('warn', 'Partial real-time coverage', `${status.watching} folder watcher(s) started; ${status.failed} folder(s) could not be watched.`);
+    } else {
+      fw.stop();
+    }
+  } else if (id === 'ransom') {
+    stopRansom();
+    stopRansom = () => {};
+
+    if (on) {
+      const h = require('os').homedir();
+      stopRansom = RT.ransom(
+        ['Documents', 'Pictures', 'Desktop'].map(x => path.join(h, x)).filter(fs.existsSync),
+        m => evt('threat', 'Possible ransomware activity', m, true)
+      );
+
+      const status = stopRansom.status();
+
+      if (!status.watching || !status.canaries) {
+        stopRansom();
+        stopRansom = () => {};
+        throw new Error('Ransomware activity monitoring could not create a decoy and watcher in the selected folders.');
+      }
+
+      if (status.failed) evt('warn', 'Partial ransomware-monitor coverage', `${status.canaries} decoy(s) and ${status.watching} watcher(s) active; ${status.failed} folder(s) could not be monitored.`);
+    }
+  } else if (id === 'usb') {
+    stopUsb();
+    stopUsb = () => {};
+
+    if (on) stopUsb = RT.usb(drive => {
+      const runUsbScan = async () => {
+        evt('info', 'USB drive connected', 'Scanning ' + drive, true);
+
+        const out = await sc.scan({
+          roots: [drive],
+          heur: S().shields.heur,
+          vtKey: S().vtKey,
+          mbKey: S().mbKey
+        });
+
+        store.get().stats.files += out.scanned;
+        store.get().stats.scans++;
+        store.save();
+
+        for (const r of out.threats) await handle(r, true);
+
+        evt('info', 'USB scan finished', `${out.scanned} files inspected, ${out.threats.length} findings, ${out.errors} read errors`, true);
+      };
+
+      runUsbScan().catch(error => evt('warn', 'USB scan failed', `${drive}: ${error.message}`, true));
+    });
+  } else if (id === 'web') {
+    await T.webSet(on, path.join(ud, 'blocklist.txt'), T.HOSTS, defs.blockedDomains());
+  } else if (id !== 'heur') {
+    throw new Error('Unknown shield');
+  }
+
+  s[id] = !!on;
+  store.save();
+}
+
+/* ---- IPC ---- */
+function trustedFrame(event) {
+  try {
+    if (!event.senderFrame || event.senderFrame.parent) return false;
+
+    const actual = path.resolve(fileURLToPath(event.senderFrame.url));
+    const expected = path.resolve(path.join(__dirname, 'app', 'index.html'));
+
+    return actual === expected;
+  } catch {
+    return false;
+  }
+}
+
+const H = (channel, fn) => ipcMain.handle(channel, async (event, ...args) => {
+  if (!trustedFrame(event)) return { ok: false, error: 'Untrusted application frame.' };
+
+  try {
+    return { ok: true, data: await fn(...args) };
+  } catch (error) {
+    return { ok: false, error: String(error && error.message || error) };
+  }
+});
+
+H('stats', () => ({ ...store.get().stats, hashes: defs.count() }));
+H('log', () => store.get().log.slice(0, 30));
+
+H('settings:get', async () => {
+  const { vtKeyProtected, vtKey, mbKeyProtected, mbKey, ...safeSettings } = store.get().settings;
+
+  return {
+    ...safeSettings,
+    vtKeySet: !!S().vtKey,
+    mbKeySet: !!S().mbKey,
+    hashes: defs.count(),
+    definitions: defs.getStatus(),
+    domains: defs.blockedDomains().length
+  };
+});
+
+H('settings:set', async p => {
+  if (!p || typeof p !== 'object') throw new Error('Invalid settings.');
+
+  const settings = store.get().settings;
+
+  if (typeof p.signedFeedUrl === 'string') {
+    const value = p.signedFeedUrl.trim().slice(0, 1000);
+
+    if (value) {
+      let parsed;
+      try {
+        parsed = new URL(value);
+      } catch {
+        throw new Error('Signed definition URL is invalid.');
+      }
+
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        throw new Error('Signed definition URL must use HTTPS and contain no embedded credentials.');
+      }
+    }
+
+    if (value !== settings.signedFeedUrl) settings.lastSignedUpdate = 0;
+    settings.signedFeedUrl = value;
+  }
+
+  if (typeof p.vtKey === 'string') {
+    await secretStore.set('vtKey', p.vtKey);
+  }
+
+  if (typeof p.mbKey === 'string') {
+    await secretStore.set('mbKey', p.mbKey);
+  }
+
+  store.save();
+});
+
+H('app:admin', () => T.isAdmin());
+H('native-service:status', () => NativeService.status());
+H('defender:status', () => T.defenderStatus());
+
+H('defender:update', async () => {
+  const result = await T.defenderUpdate();
+  evt('info', 'Microsoft Defender definitions updated', result.SignatureUpdated || 'Windows reported the update request as complete');
+  return result;
+});
+
+H('defender:scan', async (mode, target) => {
+  const result = await T.defenderScan(mode, target);
+  evt('info', 'Microsoft Defender scan request accepted', `${result.scanType} scan was handed to Windows Security.`);
+  return result;
+});
+
+H('defender:history', () => T.defenderHistory());
+H('shield:get', () => S().shields);
+H('shield:set', (id, on) => shield(id, on));
+H('quar:status', () => ({ available: !quarantineInitError, error: quarantineInitError }));
+H('quar:list', () => Q.list());
+
+H('quar:add', async (file, reason, score, expectedHash) => {
+  if (quarantineInitError) throw new Error('Quarantine is unavailable because its protected encryption key could not be opened. Existing quarantine data was left untouched.');
+  if (typeof file !== 'string' || !path.isAbsolute(file)) throw new Error('Invalid file path.');
+
+  const m = await Q.add(file, reason || 'Manually quarantined', score || 60, expectedHash || null);
+  evt('threat', 'File quarantined', path.basename(file));
+  return m.id;
+});
+
+H('quar:restore', async id => {
+  if (quarantineInitError) throw new Error('Quarantine restore is unavailable because its protected encryption key could not be opened. Existing quarantine data was left untouched.');
+
+  const to = await Q.restore(id);
+  evt('info', 'File restored', to);
+  return to;
+});
+
+H('quar:delete', async id => {
+  await Q.remove(id);
+  evt('info', 'Quarantined file deleted');
+});
+
+H('dlg:confirm', async (msg, detail) => (
+  await dialog.showMessageBox(win, {
+    type: 'warning',
+    buttons: ['Cancel', 'Continue'],
+    defaultId: 0,
+    cancelId: 0,
+    message: msg,
+    detail
+  })
+).response === 1);
+
+H('dlg:target', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    title: 'Choose a folder or drive to scan',
+    properties: ['openDirectory']
+  });
+
+  return r.canceled ? null : r.filePaths[0];
+});
+
+H('dlg:files', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    properties: ['openFile', 'multiSelections']
+  });
+
+  return r.canceled ? [] : r.filePaths;
+});
+
+H('scan:cancel', () => {
+  cancel = true;
+});
+
+H('processes:scan', async () => {
+  if (scanning) throw new Error('Another scan is already running.');
+
+  scanning = true;
+  cancel = false;
+
+  try {
+    const processes = await T.runningProcesses();
+    const processAlerts = ProcessSignals.analyze(processes);
+    const byPath = new Map();
+
+    for (const item of processes) {
+      if (!item.file || !path.isAbsolute(item.file)) continue;
+
+      const key = path.resolve(item.file).toLowerCase();
+
+      if (!byPath.has(key)) byPath.set(key, { file: item.file, names: new Set() });
+      byPath.get(key).names.add(item.name || 'Unknown process');
+    }
+
+    const roots = [...byPath.values()].map(item => item.file).filter(file => !sc.isAppPath(file));
+
+    if (!roots.length) {
+      if (processAlerts.length) evt('warn', 'Suspicious process behaviour needs review', `${processAlerts.length} process-lineage indicators were detected; no process was stopped.`);
+
+      return {
+        processes: processes.length,
+        uniqueImages: 0,
+        scanned: 0,
+        errors: 0,
+        threats: [],
+        processAlerts
+      };
+    }
+
+    const out = await sc.scan({
+      roots,
+      heur: S().shields.heur,
+      vtKey: S().vtKey,
+      mbKey: S().mbKey,
+      workers: Math.min(4, Math.max(1, os.cpus().length - 1)),
+      stop: () => cancel
+    });
+
+    store.get().stats.files += out.scanned;
+    store.get().stats.scans++;
+    store.save();
+
+    const threats = [];
+
+    for (const finding of out.threats) {
+      const handled = await handle(finding, false);
+      const key = path.resolve(finding.file).toLowerCase();
+
+      threats.push({
+        file: finding.file,
+        displayFile: finding.displayFile || finding.file,
+        processes: [...(byPath.get(key)?.names || [])],
+        score: finding.score,
+        reasons: finding.reasons,
+        signatureMatch: finding.signatureMatch,
+        testSample: finding.testSample,
+        verdict: finding.verdict,
+        ...handled
+      });
+    }
+
+    if (processAlerts.length) evt('warn', 'Suspicious process behaviour needs review', `${processAlerts.length} process-lineage indicators were detected; no process was stopped.`);
+
+    evt(
+      threats.length || processAlerts.length ? 'warn' : 'ok',
+      'Running application scan finished',
+      `${out.scanned} unique executable images inspected; ${threats.length} file findings; ${processAlerts.length} process indicators; ${out.errors} read errors`
+    );
+
+    return {
+      processes: processes.length,
+      uniqueImages: roots.length,
+      scanned: out.scanned,
+      errors: out.errors,
+      threats,
+      processAlerts
+    };
+  } finally {
+    scanning = false;
+    store.save();
+  }
+});
+
+H('attachments:scan', async files => {
+  if (!Array.isArray(files) || !files.length || files.length > 50 || files.some(file => typeof file !== 'string' || !path.isAbsolute(file))) {
+    throw new Error('Choose between 1 and 50 attachment files with the file picker.');
+  }
+
+  if (scanning) throw new Error('Another scan is already running.');
+
+  const unique = [...new Set(files.map(file => path.resolve(file)))];
+
+  for (const file of unique) {
+    const stat = await fs.promises.lstat(file).catch(() => null);
+
+    if (!stat || !stat.isFile() || stat.isSymbolicLink()) {
+      throw new Error('An attachment is missing, a link, or not a regular file. Please select the files again.');
+    }
+  }
+
+  scanning = true;
+  cancel = false;
+
+  try {
+    const out = await sc.scan({
+      roots: unique,
+      heur: S().shields.heur,
+      vtKey: S().vtKey,
+      mbKey: S().mbKey,
+      workers: Math.min(4, Math.max(1, os.cpus().length - 1)),
+      stop: () => cancel
+    });
+
+    store.get().stats.files += out.scanned;
+    store.get().stats.scans++;
+    store.save();
+
+    const threats = [];
+
+    for (const finding of out.threats) {
+      const handled = await handle(finding, false);
+
+      threats.push({
+        file: finding.file,
+        displayFile: finding.displayFile || finding.file,
+        score: finding.score,
+        reasons: finding.reasons,
+        sha256: finding.sha256,
+        verdict: finding.verdict,
+        signatureMatch: finding.signatureMatch,
+        testSample: finding.testSample,
+        quarantined: !!handled.quarantined,
+        quarantineError: handled.error || null
+      });
+    }
+
+    evt(threats.length ? 'warn' : 'ok', 'Email attachment scan finished', `${out.scanned} attachments inspected; ${threats.length} findings; ${out.errors} read errors`);
+
+    return {
+      scanned: out.scanned,
+      errors: out.errors,
+      cancelled: out.cancelled,
+      ms: out.ms,
+      threats
+    };
+  } finally {
+    scanning = false;
+    store.save();
+  }
+});
+
+H('vpn:list', () => T.vpnProfiles());
+H('vpn:connect', name => T.vpnConnect(name));
+H('vpn:disconnect', name => T.vpnDisconnect(name));
+
+H('vpn:settings', async () => {
+  if (process.platform !== 'win32') throw new Error('Windows VPN settings are available on Windows only.');
+
+  await shell.openExternal('ms-settings:network-vpn');
+  return true;
+});
+
+H('privacy:audit', () => T.privacyAudit());
+
+H('privacy:open', async capability => {
+  if (process.platform !== 'win32') throw new Error('Windows privacy settings are available on Windows only.');
+
+  const pages = {
+    webcam: 'ms-settings:privacy-webcam',
+    microphone: 'ms-settings:privacy-microphone'
+  };
+
+  if (!Object.prototype.hasOwnProperty.call(pages, capability)) {
+    throw new Error('Unsupported privacy settings page.');
+  }
+
+  await shell.openExternal(pages[capability]);
+  return true;
+});
+
+H('scan:start', async (mode, target) => {
+  if (!['Quick scan', 'Full scan', 'Custom scan'].includes(mode)) throw new Error('Unsupported scan mode.');
+  if (scanning) throw new Error('A scan is already running');
+
+  scanning = true;
+  cancel = false;
+
+  try {
+    const full = mode === 'Full scan';
+    const roots = mode === 'Custom scan' ? [target] : full ? await sc.fixedDrives() : sc.quickRoots();
+
+    if (mode === 'Custom scan' && (!target || typeof target !== 'string')) {
+      throw new Error('No folder chosen');
+    }
+
+    let last = 0;
+
+    const out = await sc.scan({
+      roots,
+      full,
+      heur: S().shields.heur,
+      vtKey: S().vtKey,
+      mbKey: S().mbKey,
+      workers: Math.max(2, Math.min(8, os.cpus().length || 4)),
+      stop: () => cancel,
+      onProgress: p => {
+        const n = Date.now();
+
+        if (n - last > 100) {
+          last = n;
+          send('scan:progress', p);
+        }
+      }
+    });
+
+    const st = store.get().stats;
+    st.files += out.scanned;
+    st.scans++;
+
+    const threats = [];
+
+    for (const r of out.threats) {
+      threats.push({
+        file: r.file,
+        displayFile: r.displayFile || r.file,
+        archiveEntry: r.archiveEntry || null,
+        score: r.score,
+        reasons: r.reasons,
+        sha256: r.sha256,
+        verdict: r.verdict,
+        signatureMatch: r.signatureMatch,
+        testSample: r.testSample,
+        reputation: r.reputation,
+        ...(await handle(r, false))
+      });
+    }
+
+    evt(
+      threats.length ? 'warn' : 'ok',
+      out.cancelled ? 'Scan cancelled' : 'Scan finished',
+      `${mode}: ${out.scanned} files, ${threats.length} findings`
+    );
+
+    return {
+      scanned: out.scanned,
+      errors: out.errors,
+      cancelled: out.cancelled,
+      ms: out.ms,
+      threats
+    };
+  } finally {
+    scanning = false;
+    store.save();
+  }
+});
+
+H('tools:junk', clean => T.junk(T.junkDirs(), { clean }));
+
+H('tools:shred', async files => {
+  if (!Array.isArray(files) || files.length > 100 || files.some(f => typeof f !== 'string' || !path.isAbsolute(f))) {
+    throw new Error('Choose up to 100 files using the file picker.');
+  }
+
+  let n = 0;
+
+  for (const f of files) {
+    await T.shred(f);
+    n++;
+  }
+
+  evt('info', 'Files processed by overwrite utility', n + ' file(s)');
+  return n;
+});
+
+H('tools:startup', () => T.startupList());
+H('tools:startupSet', (scope, name, on) => T.startupSet(scope, name, on));
+H('tools:pwned', pw => T.pwned(pw));
+
+H('defs:signed', async () => {
+  const url = S().signedFeedUrl;
+
+  if (!url) throw new Error('Set a signed definition bundle HTTPS URL first.');
+
+  const result = await defs.updateSignedBundle(url);
+  const count = await T.writeBlocklist(defs.blockedDomains(), path.join(ud, 'blocklist.txt'));
+
+  if (S().shields.web) {
+    await T.webSet(true, path.join(ud, 'blocklist.txt'), T.HOSTS, defs.blockedDomains());
+  }
+
+  const now = Date.now();
+
+  store.get().stats.defsUpdated = now;
+  store.get().stats.blocklistUpdated = now;
+  store.get().settings.lastSignedUpdate = now;
+  store.save();
+
+  evt('info', 'Signed threat definitions verified', `${result.hashes} malware hashes, ${result.allowlistHashes} allowlist hashes, ${count} blocked domains; sequence ${result.sequence}`);
+
+  return { ...result, domains: count };
+});
+
+H('fw:mode', i => T.netMode(i));
+H('fw:list', () => S().blockedApps);
+
+H('fw:block', async f => {
+  const r = await T.blockApp(f);
+  const L = store.get().settings.blockedApps;
+
+  if (!L.find(x => x.name === r.name)) L.push(r);
+
+  store.save();
+  evt('block', 'App blocked', path.basename(f));
+  return L;
+});
+
+H('fw:pick', async () => {
+  const r = await dialog.showOpenDialog(win, {
+    filters: [{ name: 'Programs', extensions: ['exe'] }],
+    properties: ['openFile']
+  });
+
+  return r.canceled ? null : r.filePaths[0];
+});
+
+H('fw:unblock', async name => {
+  await T.unblockApp(name);
+  store.get().settings.blockedApps = store.get().settings.blockedApps.filter(x => x.name !== name);
+  store.save();
+});
+
+H('vault:status', () => V.status());
+H('vault:unlock', pw => V.unlock(pw));
+H('vault:lock', () => V.lock());
+H('vault:list', () => V.list());
+H('vault:save', l => V.save(l));
+
+H('clip:copy', t => {
+  clipboard.writeText(String(t));
+
+  setTimeout(() => {
+    if (clipboard.readText() === String(t)) clipboard.clear();
+  }, 20000);
+});
+
+/* ---- periodic signed security-data refresh ---- */
+async function updateConfiguredFeeds() {
+  const settings = store.get().settings;
+  const now = Date.now();
+  const refreshInterval = 15 * 60 * 1000;
+
+  if (!settings.signedFeedUrl || now - Number(settings.lastSignedUpdate || 0) < refreshInterval) return;
+
+  try {
+    const result = await defs.updateSignedBundle(settings.signedFeedUrl);
+    const count = await T.writeBlocklist(defs.blockedDomains(), path.join(ud, 'blocklist.txt'));
+
+    if (settings.shields.web) {
+      await T.webSet(true, path.join(ud, 'blocklist.txt'), T.HOSTS, defs.blockedDomains());
+    }
+
+    settings.lastSignedUpdate = now;
+    store.get().stats.defsUpdated = now;
+    store.get().stats.blocklistUpdated = now;
+    store.save();
+
+    evt('info', 'Signed threat definitions verified', `${result.hashes} malware hashes, ${result.allowlistHashes} allowlist hashes, ${count} blocked domains; sequence ${result.sequence}`);
+  } catch (error) {
+    evt('warn', 'Signed definition update rejected', error.message);
+  }
+}
+
+/* ---- window and tray ---- */
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1240,
+    height: 800,
+    minWidth: 380,
+    minHeight: 560,
+    backgroundColor: '#000000',
+    autoHideMenuBar: true,
+    icon: icon(),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      webviewTag: false
+    }
+  });
+
+  win.removeMenu();
+  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.webContents.on('will-attach-webview', e => e.preventDefault());
+  win.webContents.session.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+  win.loadFile(path.join(__dirname, 'app', 'index.html'));
+  win.webContents.on('will-navigate', e => e.preventDefault());
+
+  win.on('close', e => {
+    if (!quitting) {
+      e.preventDefault();
+      win.hide();
+    }
+  });
+}
+
+function createTray() {
+  tray = new Tray(icon().resize({ width: 16, height: 16 }));
+  tray.setToolTip('MarshAntiVirus');
+
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: 'Open MarshAntiVirus', click: () => win.show() },
+    {
+      label: 'Quit',
+      click: () => {
+        quitting = true;
+        app.quit();
+      }
+    }
+  ]));
+
+  tray.on('click', () => win.show());
+}
+
+app.on('second-instance', () => {
+  if (win) {
+    win.show();
+    win.focus();
+  }
+});
+
+app.on('before-quit', () => {
+  quitting = true;
+
+  try { fw.stop(); } catch {}
+  try { stopRansom(); } catch {}
+  try { stopUsb(); } catch {}
+  try { V.lock(); } catch {}
+
+  store.flush();
+});
+
+app.whenReady().then(async () => {
+  ud = app.getPath('userData');
+  store.init(ud);
+
+  const storageAdapters = SafeStorageAdapters.create(safeStorage);
+  secretStore = SecretStore.create(store.get().settings, storageAdapters.credential);
+
+  const credentialWarnings = await secretStore.init();
+
+  store.save(); // Persist plaintext migration and safeStorage key rotation.
+
+  for (const warning of credentialWarnings) {
+    evt('warn', 'Credential storage warning', warning);
+  }
+
+  const definitionStatus = defs.init(path.join(ud, 'defs'));
+
+  if (!definitionStatus.keyConfigured) {
+    evt('warn', 'Signed definitions are not configured', definitionStatus.error);
+  }
+
+  try {
+    await Q.init(path.join(ud, 'quarantine'), storageAdapters.quarantine);
+  } catch (error) {
+    quarantineInitError = String(error && error.message || error);
+    console.error('[MarshAntiVirus] Quarantine initialization failed; data was not replaced:', quarantineInitError);
+  }
+
+  V.init(path.join(ud, 'vault.json'));
+  createWindow();
+  createTray();
+
+  if (quarantineInitError) {
+    evt(
+      'warn',
+      'Quarantine unavailable',
+      'The existing protected quarantine key could not be opened. Existing files were preserved; add and restore actions are disabled until the key is available. ' + quarantineInitError,
+      true
+    );
+  }
+
+  for (const id of ['realtime', 'ransom', 'usb', 'web']) {
+    if (S().shields[id]) {
+      shield(id, true).catch(e => {
+        store.get().settings.shields[id] = false;
+        store.save();
+        evt('warn', 'Could not start ' + id + ' shield', e.message);
+      });
+    }
+  }
+
+  setTimeout(() => updateConfiguredFeeds().catch(error => evt('warn', 'Security-data update failed', error.message)), 5000);
+
+  const updateTimer = setInterval(
+    () => updateConfiguredFeeds().catch(error => evt('warn', 'Security-data update failed', error.message)),
+    15 * 60 * 1000
+  );
+
+  updateTimer.unref?.();
+}).catch(error => {
+  console.error('[MarshAntiVirus] Fatal startup error:', error);
+
+  try {
+    dialog.showErrorBox('MarshAntiVirus could not start', String(error && error.message || error));
+  } catch {}
+
+  app.quit();
+});

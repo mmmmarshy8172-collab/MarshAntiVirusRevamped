@@ -1,0 +1,144 @@
+# MarshAntiVirus 0.5.6 — Dashboard Startup and Layout Repair
+
+MarshAntiVirus is a supplemental Windows security application with a Liquid Glass desktop interface, a Node-based scanner, signed threat definitions, encrypted quarantine, and a first native Windows service foundation.
+
+**It is not a replacement for Microsoft Defender.** The native service introduced in 0.5.2 provides read-only health and Authenticode verification only. File scanning, quarantine, and best-effort directory monitoring still run in the Electron main process and stop when the desktop app exits.
+
+## Cloudflare update hosting
+
+See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) for the included R2 + Worker update hub. It keeps your existing live signed-definition Worker as the upstream source, and uses a private R2 bucket to serve source ZIPs and release installers through one HTTPS Worker URL. The R2 bucket remains private; the Worker has read-only routes.
+
+This is a source/build package, not a compiled Windows installer. On Windows, run `build.bat` to compile the native service and build the installer. The Cloudflare hub can host source ZIPs and installers, but this version does not yet automatically install app releases.
+
+The browser extension blocks domains in valid signed definitions. It does not yet perform full webpage phishing-content analysis. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
+
+## What's new in 0.5.6 and carried-forward features
+
+- Fixed Electron 45+ `safeStorage.decryptStringAsync()` handling: the asynchronous API returns an object containing `result` and `shouldReEncrypt`, not a plain string.
+- Added a shared safeStorage adapter for API credentials and quarantine keys, including validation of decrypted 32-byte quarantine keys and persistence of rotated ciphertext.
+- Quarantine-key initialization errors no longer prevent the desktop window from opening. Existing quarantine data is preserved; quarantine add/restore are disabled with an explicit warning until the protected key can be opened.
+- Added regression tests for async safeStorage object results, key rotation, legacy synchronous API compatibility, malformed keys and fail-soft startup handling.
+
+## Native foundation carried forward from 0.5.2
+
+- Added a native C++ Windows Service (`MarshProtectionService`) intended to run as `NT AUTHORITY\LocalService`.
+- Added a restricted named-pipe endpoint (`\\.\pipe\MarshAV_IPC`) with local-only access, first-instance binding, bounded request sizes and I/O timeouts.
+- Added a separate native IPC client which authenticates the server PID against Service Control Manager state, checks the registered executable path and confirms the SCM-configured account is LocalService before trusting a response.
+- Added direct `WinVerifyTrust` Authenticode verification using cached certificate-chain revocation data. A valid Authenticode signature is not itself a clean verdict; only a publisher thumbprint pinned in signed Marsh definitions may suppress heuristic-only findings.
+- Electron now displays actual native-service availability and prefers the native verifier when the service is authenticated and running. Existing PowerShell verification remains an explicitly labelled fallback.
+- Added Windows service install/uninstall scripts and an authenticated Windows smoke-test script.
+- Added native C++ static contract checks and JavaScript protocol/client tests.
+
+## Compatibility targets
+
+- Windows 10 22H2 x64 (build family 19045).
+- Windows 11 x64 (including the 26H2 target build family supplied during development).
+
+The native C++ components target Windows 10 or newer. The source and JavaScript tests were checked in a non-Windows environment; your Windows 10 build compiled the native C++ binaries, but the service still needs live smoke-testing on both your desktop and laptop. Treat Windows runtime compatibility as pending until those tests pass on both machines.
+
+## Build requirements
+
+On a Windows x64 development machine:
+
+1. Install Node.js 22.12 or newer.
+2. Install CMake 3.21 or newer.
+3. Install Visual Studio 2022 or newer with **Desktop development with C++**, MSVC x64 tools, and a Windows 10/11 SDK.
+4. Open a fresh terminal so CMake can discover Visual Studio and the Windows SDK.
+5. Extract this project and enter the `marsh` directory.
+
+The Windows builder first compiles both native executables using CMake, then installs npm dependencies, runs the dependency audit, regression tests and JavaScript/static checks, and finally packages the Electron installer.
+
+## Configure signed definitions before building
+
+Marsh does not ship a vendor signing key or a hosted definition feed. Generate your own Ed25519 key pair before building:
+
+```bat
+node tools\generate-definition-keys.js "%USERPROFILE%\MarshAVSigning"
+```
+
+The private key is written outside the project. Keep it offline and never include it in a ZIP, installer, repository or feed server. The public key is pinned into the desktop engine and browser extension.
+
+Prepare reviewed UTF-8 input files containing one item per line and sign a bundle with an increasing sequence number:
+
+```bat
+node tools\sign-definitions.js malware-sha256.txt "%USERPROFILE%\MarshAVSigning\marsh-definition-private.pem" 1 dist\marsh-definitions.json allowlist-sha256.txt trusted-publisher-thumbprints.txt blocked-domains.txt
+```
+
+Host the resulting bundle over HTTPS and configure its URL under Tools → Signed security updates. Every bundle must have a valid Ed25519 signature, a current validity window, a higher sequence, bounded collections and valid normalized entries. Do not add broad publisher or clean-file allowlists without review.
+
+## Build the Windows installer
+
+1. Generate and pin your own definition key as described above.
+2. Double-click `build.bat` from the `marsh` folder.
+3. The script compiles `MarshProtectionService.exe` and `MarshProtectionClient.exe`, installs dependencies, writes `package-lock.json` if missing, runs `npm audit --audit-level=high`, runs `npm test`, runs `npm run check`, and packages the x64 NSIS installer.
+4. The expected output is `dist\MarshAntiVirus-Setup-0.5.6.exe`.
+
+The first dependency install needs internet access. Keep the generated `package-lock.json` with your release source and use `npm ci` for later reproducible builds. A high/critical audit finding or registry failure stops the release build; do not bypass it for public distribution.
+
+## Install the native service
+
+The NSIS installer installs MarshAntiVirus machine-wide under Program Files and requests elevation. It does **not** silently register the privileged Windows service. This is intentional: service installation requires a separate administrator decision. A guarded NSIS uninstaller hook stops and removes the service during a true uninstall, but deliberately preserves it during an application update.
+
+1. Install MarshAntiVirus normally.
+2. Open `%ProgramFiles%\MarshAntiVirus\resources\native-service` (the fixed machine-wide install directory).
+3. Right-click `install-service.bat` and choose **Run as administrator**. The script refuses to copy binaries from any other location.
+4. The script copies the two native executables to `%ProgramFiles%\MarshAntiVirus\Service`, applies read/execute-only access for LocalService and local users, registers the service as `NT AUTHORITY\LocalService`, configures restart recovery, starts it, and requires an authenticated status handshake before reporting success.
+5. Restart MarshAntiVirus and open Tools → Native protection service. The status should report the native service as running.
+6. Run `test-native-service.ps1` from an elevated PowerShell window to perform authenticated status and Authenticode smoke tests:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\test-native-service.ps1
+```
+
+To remove only the service while keeping the desktop app, right-click `uninstall-service.bat` and run as administrator. A normal desktop-app uninstall removes the service automatically; application updates keep it installed. The desktop application can continue to run its existing supplemental scanner without the service; its Authenticode module will use the PowerShell fallback and the UI will report that the native service is unavailable.
+
+## Native IPC security model
+
+The service accepts only `MAV1 STATUS` and `MAV1 VERIFY_AUTHENTICODE <base64-path>`. It rejects remote pipe clients, uses a restrictive SDDL descriptor for SYSTEM, Administrators and interactive local users, binds the first pipe instance, bounds requests and file sizes, and times out incomplete operations. It has no command execution, quarantine, delete, process-kill or network-update endpoint.
+
+The native client authenticates the pipe server by comparing `GetNamedPipeServerProcessId` with the running service PID obtained from SCM, verifies that the service is a dedicated own-process service, checks the SCM-registered binary path under protected Program Files, and confirms the SCM-configured LocalService account. It deliberately does not call `OpenProcess` on the LocalService process: interactive process-object ACLs can deny query access even when SCM and pipe identity agree. The installer applies read/execute-only ACLs to the service binaries for unprivileged users. The server binary is installed under Program Files with unprivileged users granted read/execute rather than write access. The desktop installer is machine-wide with a fixed Program Files destination; user-selectable install paths are disabled so the elevated service installer cannot be pointed at arbitrary user-writable binaries.
+
+WinVerifyTrust is configured to use cached certificate revocation data and not fetch revocation URLs over the network. Consequently, a file can receive a non-trusted result if required revocation data is unavailable locally. Do not treat an unknown or failed status as a trusted publisher. Embedded signer thumbprint extraction is currently supported; catalog-signed files may not yield a thumbprint for allowlist matching.
+
+## Tests and release evidence
+
+Run:
+
+```bat
+npm test
+npm run check
+```
+
+The current regression suite has 150 checks. It tests the JavaScript engine, Electron safeStorage API compatibility, signed-definition handling, quarantine recovery and key rotation, bridge allowlists, native client protocol normalization, and static properties of the C++ service source. It does **not** compile or run the Windows service. The included PowerShell smoke test must be run on each actual Windows device.
+
+The service source has not yet been compiled in this non-Windows environment. No installer has been produced here. The installer and service binaries are unsigned unless you configure and use a legitimate Authenticode release certificate. A test pass is not a malware detection benchmark or security certification.
+
+## Still outstanding
+
+- Moving the scanner and real-time monitoring out of Electron into the service.
+- Native `ReadDirectoryChangesW` and ETW process/file event consumers.
+- Minifilter driver, AMSI provider, registry/scheduled-task/WMI persistence monitoring.
+- YARA and expanded archive formats; NSRL ingestion; OSV/NVD software inventory.
+- VSS snapshot/recovery orchestration, robust ransomware containment and offline WinPE recovery.
+- WFP API integration and browser Native Messaging host.
+- Production release signing, public definition distribution, independent detection benchmarking and external security audit.
+
+Keep Microsoft Defender enabled and updated on both computers while Marsh is being developed and tested.
+
+
+## 0.5.5 dashboard repair (carried forward)
+
+This release corrects CSP hash-source quoting and explicit CSS grid placement for the bottom navigation. Dashboard metrics now load independently, and a refresh action reports partial backend failures instead of leaving all values stuck on placeholders.
+
+## Build-toolchain security note (0.5.2 toolchain carried into 0.5.4)
+
+This development package moves to `electron-builder@27.0.0-alpha.18` because the 0.5.1 stable v26 toolchain resolved vulnerable transitive versions of `tar`, `glob`, `minimatch` and `semver`. The package also pins `electron-winstaller@5.4.4` and overrides `@electron/rebuild`'s `node-gyp` to `^13.2.0`.
+
+The v27 builder is a prerelease. It requires Node.js 22.12 or newer (the project's Node requirement already covers this) and uses the `fileOptions` configuration shape. This package has been migrated to that shape. Treat the result as a development/QA build only until the v27 builder reaches stable and the Windows installer is smoke-tested.
+
+A fresh dependency lockfile must be generated on the Windows release machine. Do not copy the old 0.5.1 `package-lock.json`; delete it and `node_modules` before installing this version. The build gate now rejects moderate and higher npm audit findings.
+
+
+## 0.5.4 test-isolation correction
+
+The negative test for a missing Ed25519 public key now explicitly points to a deliberately nonexistent test-only key path. This keeps the fail-closed test independent of a developer's real `engine/trusted-definition-key.pem` file. Production key discovery and the public/private key pair are unchanged.

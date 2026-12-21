@@ -1,0 +1,159 @@
+  ok  Native service path encoding uses absolute UTF-8 paths
+  ok  Native service client rejects relative file paths
+  ok  Native service client parses and validates the SCM-authenticated service handshake
+  ok  Native Authenticode response is normalized without treating a valid signature as a publisher allowlist match
+  ok  Unavailable native service is reported honestly instead of as active protection
+  ok  Native service reports unsupported platforms without attempting a Windows pipe connection
+  ok  Application source paths are recognized precisely
+  ok  The scanner never reports or quarantines its own source file
+  ok  A similarly named script outside the app tree is still inspected
+  ok  EICAR is identified as a harmless test sample
+  ok  Executable content with a media extension is flagged as suspicious
+  ok  Misleading double extension is flagged
+  ok  Encoded PowerShell pattern is flagged
+  ok  Known SHA-256 hash is matched even after file renaming
+  ok  Ordinary text, script and executable samples are not flagged
+  ok  JavaScript decoded-content execution pattern is detected
+  ok  A driver-media autorun installer entry is not treated as malware by itself
+  ok  Low-confidence injection and keyboard-hook API strings alone do not flag a downloaded DLL
+  ok  The scanner does not flag its own JavaScript source as a threat
+  ok  Only exact definition matches—not heuristics, reputation warnings or EICAR—can auto-quarantine
+  ok  Scanner processes the requested files
+  ok  Heuristic checks can be disabled independently
+  ok  Ed25519-signed bundle loads curated malware SHA-256 definitions
+  ok  Signed allowlist hashes and trusted publisher thumbprints are loaded
+  ok  Signed bundle loads browser and hosts-file block domains
+  ok  Signed definition canonicalization matches browser normalization for trailing-dot domains
+  ok  Tampered signed definition content is rejected without changing active definitions
+  ok  Unsigned HTTPS hash feeds cannot replace trusted definitions
+  ok  A newer signed HTTPS bundle is accepted and activated atomically
+  ok  Older signed bundles are rejected to prevent ordinary rollback
+  ok  An installed bundle older than the retained sequence is rejected while the higher watermark is preserved
+  ok  A stale bundle cannot be reaccepted after fail-closed initialization
+  ok  Restoring the current signed bundle restores its verified definitions
+  ok  Feed response reader enforces a streaming size limit
+  ok  Only verified signed definitions persist and reload
+  ok  Definitions fail closed when the explicitly configured pinned-key path is missing
+  ok  Definition verification refuses bundles when the isolated test has no pinned public key
+  ok  Pinned-key initialization restores the verified bundle
+  ok  Bounded PE parser reads valid executable headers and section metadata
+  ok  PE parser rejects non-PE input without executing it
+  ok  Process lineage scanner reports encoded PowerShell from Office without exposing full command lines
+  ok  Benign standalone PowerShell is not flagged by process-lineage heuristics
+  ok  Browser extension creates domain blocking rules from validated names
+  ok  Browser extension rejects signed domain lists above its explicit 5,000-rule limit
+  ok  Nested ZIP signature matches map to the real archive container with a bounded recursive path
+  ok  Nested ZIP entries are recursively inspected without extraction
+  ok  Signed clean-file hash allowlist suppresses heuristic-only findings inside archives
+  ok  Legacy API keys migrate into protected credential storage
+  ok  API key is not retained in plaintext settings
+  ok  OS-protected API credentials can be reloaded
+  ok  Unavailable secure storage never exposes an encrypted credential as plaintext
+  ok  Failed credential writes preserve existing encrypted values
+  ok  Electron async safeStorage availability is awaited
+  ok  Async safeStorage object results are unwrapped and key rotation is re-encrypted
+  ok  SecretStore persists safeStorage key rotation after successfully opening the credential
+  ok  Quarantine safeStorage decrypt unwraps the async result and validates the 32-byte key
+  ok  SafeStorage adapter retains compatibility with legacy synchronous APIs
+  ok  Malformed or wrong-length decrypted quarantine keys are rejected
+  ok  Quarantine removes the original after a successful encrypted copy
+  ok  Quarantine payload is encrypted at rest
+  ok  Quarantine metadata is listed
+  ok  Legacy quarantine key migrates to protected-key storage
+  ok  Quarantine key storage atomically persists a rotated protected key after successful validation
+  ok  Quarantine remains readable after safeStorage key rotation
+  ok  Quarantine restore authenticates and returns identical bytes
+  ok  Restore removes the quarantine entry
+  ok  Legacy pre-v2 quarantine entries still restore after metadata authentication is introduced
+  ok  Unavailable DPAPI storage cannot create a replacement plaintext key or overwrite the existing protected quarantine key
+  ok  Tampered quarantine payload is rejected and retained rather than restored
+  ok  Authenticated quarantine metadata prevents a changed restore destination
+  ok  File changed after scanning is not quarantined using stale scan results
+  ok  New password vaults require a 12-character master password
+  ok  Vault rejects a wrong password
+  ok  Vault round-trips an entry
+  ok  Vault file does not contain the plain password
+  ok  Locked vault refuses to list
+  ok  Shredder removes the selected file
+  ok  Shredder refuses symbolic links and leaves their targets untouched
+  ok  Junk cleaner leaves recent files alone
+  ok  Web shield refuses a tampered list instead of silently applying a partial blocklist
+  ok  Web shield applies only the exact expected signed-definition domain list
+  ok  Web shield removes only its own marked hosts entries
+  ok  Web shield refuses a local blocklist that differs from the active signed definitions
+  ok  Web shield rejects oversized signed lists instead of silently truncating them
+  ok  Defender status function clearly reports its Windows-only requirement
+  ok  Ransomware monitor creates a fresh unique decoy without adopting an existing file
+  ok  Only random Marsh decoy filenames are excluded from normal file scanning
+  ok  Monitor removes only its unchanged session decoy and preserves the pre-existing file
+  ok  Legacy ambiguous security counters are reset while real file totals are preserved
+  ok  Dashboard statistics schema migration is persisted
+  ok  Release package uses version 0.5.6
+  ok  Build toolchain uses the patched prerelease dependency set
+  ok  Electron Builder v27 fileOptions migration is complete
+  ok  Dependency audit gate blocks moderate and higher advisories
+  ok  Dashboard uses the requested Marsh-Secured headline
+  ok  Brand asset exists: logo-mark.png
+  ok  Brand asset exists: shield-mark.png
+  ok  Brand asset exists: icon.png
+  ok  Brand asset exists: icon.ico
+  ok  UI uses supplied monogram and shield emblem assets
+  ok  Browser extension manifest references icons that are present in the package
+  ok  Every renderer IPC call is explicitly allowlisted in the preload bridge
+  ok  Every renderer IPC call has a registered main-process handler
+  ok  Content Security Policy quotes and matches every inline script hash in the dashboard
+  ok  Dashboard explicitly places scrollable main content above a persistent bottom navigation bar
+  ok  Dashboard loads statistics independently and exposes a retryable data refresh
+  ok  Dashboard reports a missing preload bridge instead of silently remaining in a loading state
+  ok  Preload exposes signed updates but no obsolete unsigned update routes
+  ok  Quarantine status is explicitly exposed and handled for dashboard diagnostics
+  ok  Tool actions remain disabled until the secure application bridge wires their implementations
+  ok  Windows VPN profile names are accepted as plain data
+  ok  Windows VPN profile names reject control characters
+  ok  Windows VPN profile names reject empty values
+  ok  VPN profile normalization bounds, sanitizes and deduplicates profile data
+  ok  Privacy audit normalizes camera/microphone registry records only
+  ok  Privacy audit bounds application labels before rendering
+  ok  Windows VPN inventory is explicitly unavailable off Windows
+  ok  Camera/microphone access audit is explicitly unavailable off Windows
+  ok  Email attachment scanning has an actionable UI and local scanner handler
+  ok  Camera/microphone privacy audit has an actionable UI and Windows handlers
+  ok  Windows VPN profile management has an actionable UI and Windows handlers
+  ok  Former coming-soon protection switches are removed instead of presented as inactive controls
+  ok  Preload explicitly allowlists attachments:scan
+  ok  Main process implements attachments:scan
+  ok  Preload explicitly allowlists vpn:list
+  ok  Main process implements vpn:list
+  ok  Preload explicitly allowlists vpn:connect
+  ok  Main process implements vpn:connect
+  ok  Preload explicitly allowlists vpn:disconnect
+  ok  Main process implements vpn:disconnect
+  ok  Preload explicitly allowlists vpn:settings
+  ok  Main process implements vpn:settings
+  ok  Preload explicitly allowlists privacy:audit
+  ok  Main process implements privacy:audit
+  ok  Preload explicitly allowlists privacy:open
+  ok  Main process implements privacy:open
+  ok  Native C++ component has a real Windows Service Control Manager entry point
+  ok  Native service pipe rejects remote clients and uses a restrictive local security descriptor
+  ok  Native service uses WinVerifyTrust with an explicit cached-chain revocation policy
+  ok  Native Authenticode keeps a stable file handle and resolves the final local path before trust verification
+  ok  Native service bounds requests and only verifies bounded local file paths
+  ok  Native IPC exposes no arbitrary command execution operation
+  ok  Native client authenticates the pipe server using SCM PID, own-process type, protected executable path and LocalService account
+  ok  Native client does not require interactive users to query the LocalService process object
+  ok  Native client binds the connected pipe PID to the dedicated running SCM service
+  ok  Native service build uses C++17, warnings-as-errors and explicit Windows trust libraries
+  ok  WinVerifyTrust links only Wintrust.lib while retaining the Softpub.h definitions header
+  ok  Native service status is connected through an explicitly allowlisted Electron IPC route
+  ok  Native service install, uninstall and Windows smoke-test scripts are packaged
+  ok  Elevated native service installation is restricted to protected Program Files binaries and requires an authenticated health handshake
+  ok  Native service removal is restricted to the installed Program Files scripts and waits for a clean stop
+  ok  Machine-wide app uninstaller removes the native service on uninstall but preserves it during an app update
+  ok  Electron package includes the service, authenticated client and uninstall cleanup script when Windows build produces the binaries
+  ok  Windows installer uses a fixed machine-wide Program Files location and the guarded service cleanup hook
+  ok  Packaged Electron app can find the client helper in the protected resources directory before service installation
+  ok  Dashboard displays the actual native service connection state
+  ok  Quarantine key failures no longer prevent dashboard startup and fatal startup errors are handled
+
+157 checks passed

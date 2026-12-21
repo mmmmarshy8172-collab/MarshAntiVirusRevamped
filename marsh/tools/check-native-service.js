@@ -1,0 +1,70 @@
+'use strict';
+// Cross-platform static package check. Live SCM, pipe ACL and WinVerifyTrust tests run on Windows.
+const fs = require('fs');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const required = [
+  'native-service/CMakeLists.txt',
+  'native-service/src/service.cpp',
+  'native-service/src/client.cpp',
+  'native-service/install-service.bat',
+  'native-service/uninstall-service.bat',
+  'native-service/test-native-service.ps1',
+  'native-service/remove-service.ps1',
+  'build/installer.nsh',
+  'engine/nativeServiceClient.js'
+];
+for (const file of required) {
+  const target = path.join(root, file);
+  if (!fs.existsSync(target) || fs.statSync(target).size < 100) {
+    console.error('Missing or incomplete native service source:', file);
+    process.exit(1);
+  }
+}
+const source = fs.readFileSync(path.join(root, 'native-service/src/service.cpp'), 'utf8');
+const client = fs.readFileSync(path.join(root, 'native-service/src/client.cpp'), 'utf8');
+const cmake = fs.readFileSync(path.join(root, 'native-service/CMakeLists.txt'), 'utf8');
+if (!cmake.includes('target_link_libraries(MarshProtectionService PRIVATE Advapi32 Crypt32 Wintrust)') || cmake.includes('Softpub') || sourceHasSoftpubLibrary()) {
+  console.error('WinVerifyTrust must link Wintrust.lib only; Softpub.h is a header, not an import library.');
+  process.exit(1);
+}
+function sourceHasSoftpubLibrary() { return fs.readFileSync(path.join(root, 'native-service/src/service.cpp'), 'utf8').includes('Softpub.lib'); }
+for (const marker of ['StartServiceCtrlDispatcherW', 'RegisterServiceCtrlHandlerW', 'CreateNamedPipeW', 'PIPE_REJECT_REMOTE_CLIENTS', 'WinVerifyTrust', 'WTD_CACHE_ONLY_URL_RETRIEVAL', 'FILE_SHARE_READ', 'FILE_FLAG_OPEN_REPARSE_POINT', 'GetFinalPathNameByHandleW', 'NON_LOCAL_FINAL_PATH', 'UNSUPPORTED_COMMAND', 'if (!connect.hEvent)', 'ERROR_NOT_ENOUGH_MEMORY']) {
+  if (!source.includes(marker)) {
+    console.error('Native service source is missing a required security marker:', marker);
+    process.exit(1);
+  }
+}
+for (const marker of ['GetNamedPipeServerProcessId', 'QueryServiceStatusEx', 'QueryServiceConfigW', 'SERVICE_WIN32_OWN_PROCESS', 'NT AUTHORITY\\\\LocalService']) {
+  if (!client.includes(marker)) { console.error('Native client is missing server authentication:', marker); process.exit(1); }
+}
+const installer = fs.readFileSync(path.join(root, 'native-service/install-service.bat'), 'utf8');
+if (!installer.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resources\\native-service') || !installer.includes('SERVICE_RUNNING') || !installer.includes('SERVICE_DELETED') || !installer.includes('MAV_CLIENT') || !installer.includes('--status') || !installer.includes('sc.exe query')) {
+  console.error('Native service installer must enforce protected Program Files source and verify the service reaches RUNNING.');
+  process.exit(1);
+}
+const uninstall = fs.readFileSync(path.join(root, 'native-service/uninstall-service.bat'), 'utf8');
+const removeScript = fs.readFileSync(path.join(root, 'native-service/remove-service.ps1'), 'utf8');
+if (!uninstall.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resources\\native-service') || !uninstall.includes('remove-service.ps1') || !removeScript.includes('ServiceControllerStatus]::Stopped') || !removeScript.includes('Remove-Item')) {
+  console.error('Native service uninstall must only run from the protected Program Files install and wait for a clean stop.');
+  process.exit(1);
+}
+const nsisInclude = fs.readFileSync(path.join(root, 'build/installer.nsh'), 'utf8');
+if (!removeScript.includes('MarshProtectionService') || !removeScript.includes('Remove-Item') || !removeScript.toLowerCase().includes('expectedsource') || !removeScript.includes('Administrator') || !nsisInclude.includes('customUnInstall') || !nsisInclude.includes('isUpdated') || !nsisInclude.includes('remove-service.ps1')) {
+  console.error('NSIS uninstall hook must preserve service on update and remove it before deleting the app.');
+  process.exit(1);
+}
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+if (pkg.build.nsis.include !== 'build/installer.nsh' || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/remove-service.ps1')) {
+  console.error('The service removal script and NSIS hook must be included in the installer.');
+  process.exit(1);
+}
+if (pkg.version !== '0.5.6' || pkg.build.nsis.perMachine !== true || pkg.build.nsis.allowToChangeInstallationDirectory !== false || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionService.exe') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionClient.exe')) {
+  console.error('Native service build resource or package version is misconfigured.');
+  process.exit(1);
+}
+if (/\bOpenProcess\s*\(/.test(client) || client.includes('QueryFullProcessImageNameW')) { console.error('Native client must not require interactive users to query the LocalService process object.'); process.exit(1); }
+if (!client.includes('status.dwProcessId != serverPid') || !client.includes('status.dwServiceType & SERVICE_WIN32_OWN_PROCESS') || !client.includes('config->dwServiceType & SERVICE_WIN32_OWN_PROCESS')) { console.error('Native client is missing SCM PID and own-process service-type binding.'); process.exit(1); }
+for (const file of ['native-service/src/service-version.rc','native-service/src/client-version.rc']) { if (!fs.existsSync(path.join(root,file))) { console.error('Missing native VERSIONINFO resource:',file); process.exit(1); } }
+if (!source.includes('kVersion[] = \"0.5.6\"') || !cmake.includes('VERSION 0.5.6') || !fs.readFileSync(path.join(root,'native-service/src/service-version.rc'),'utf8').includes('FILEVERSION 0,5,6,0')) { console.error('Native service and Windows file metadata versions must match package version 0.5.6.'); process.exit(1); }
+console.log('Native service static package checks passed. Live Windows compilation and service tests are still required.');

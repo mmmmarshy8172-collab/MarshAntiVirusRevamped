@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "marsh-update-hub",
+  "main": "src/index.mjs",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "r2_buckets": [
+    {
+      "binding": "MARSH_UPDATES",
+      "bucket_name": "marsh-updates"
+    }
+  ],
+  "vars": {
+    "DEFINITIONS_ORIGIN": "https://muddy-unit-9c45.mmmmarshy8172.workers.dev/"
+  }
+}

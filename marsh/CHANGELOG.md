@@ -1,0 +1,84 @@
+# Changelog
+
+## 0.5.6
+
+- Fixed interactive-user native service authentication by removing the additional process-object query that can be denied for a LocalService process.
+- The client now binds the connected named-pipe server PID to the running SCM service PID, requires a dedicated own-process service, verifies the LocalService account and requires the registered executable path to be the protected Program Files location.
+- Added Windows VERSIONINFO resources to the service and client; file properties now identify version 0.5.6.
+- Updated the native protocol version and regression checks for the SCM-based identity contract.
+- Pipe ACLs, remote-client rejection, LocalService execution and protected Program Files installation remain unchanged.
+
+## 0.5.5 — Dashboard startup and layout repair
+- Fixed Content Security Policy hash-source quoting so the dashboard inline initializer is allowed to execute.
+- Explicitly placed main content and bottom navigation into separate CSS grid rows; CSS `order` alone does not reorder grid children.
+- Added visible application-bridge failure messaging and independent dashboard data loading so a quarantine status problem cannot blank every statistic.
+- Added a dashboard refresh control and quarantine status IPC allowlisting.
+
+
+- Fixed the Electron 45+ `safeStorage.decryptStringAsync()` contract: it resolves to `{ result, shouldReEncrypt }`, not a string. This was the cause of the startup exception in `Buffer.from()` during quarantine key initialization.
+- Added `engine/electronSafeStorage.js` to normalize asynchronous and legacy synchronous APIs for protected API credentials and quarantine keys.
+- Validates base64 ciphertext and requires a decrypted quarantine key to be exactly 32 bytes before use.
+- Re-encrypts values when Electron reports `shouldReEncrypt`, and persists rotated ciphertext after successful validation.
+- Quarantine protected-key rotation uses an atomic replacement; if updating the ciphertext file fails, the old ciphertext remains while the validated key stays available in memory.
+- Quarantine initialization errors now fail soft: the dashboard can still open, a warning is recorded, and quarantine add/restore operations are disabled rather than risking replacement of existing data.
+- Added regression coverage for async result objects, key rotation, legacy sync API compatibility, malformed key results, and startup error handling.
+- This corrects a startup crash; it does not add new malware detection capability.
+
+## 0.5.2 — NSIS installer-hook package correction
+
+- Restored `build/installer.nsh` to the distributable source ZIP. The 0.5.2 build script and electron-builder configuration already required this file, but it was omitted from the ZIP archive.
+- The hook preserves the native service during application upgrades and removes it through the protected cleanup script during a normal uninstall.
+- No signing keys or private credentials are included. Existing Ed25519 public-key pins must be copied into the fresh source tree by the developer.
+- Packaging correction only; no new protection capability is claimed.
+
+## 0.5.2 — Dependency remediation development build
+
+- Upgrade the packaging toolchain to electron-builder 27.0.0-alpha.18 to take in patched transitive dependency lines for tar, minimatch, glob and semver.
+- Update electron-winstaller to 5.4.4 and pin the nested node-gyp dependency used by @electron/rebuild to 13.2.x.
+- Migrate packaging configuration to Electron Builder v27 `fileOptions`.
+- Raise dependency audit gate to moderate severity.
+- This is a development/QA package because electron-builder 27.0.0-alpha.18 is a prerelease. Do not use for public distribution until it is stable and a Windows installer build passes.
+
+## 0.5.1 — Windows SDK linker fix
+
+- Removed the invalid `Softpub.lib` linker dependency from CMake and the MSVC source pragma.
+- Kept `Softpub.h`, which supplies the Authenticode policy declarations.
+- Linked `WinVerifyTrust` against the documented `Wintrust.lib` import library.
+- Added a regression check to prevent reintroducing `Softpub.lib`.
+- This is a build correction; it does not add new protection capabilities or replace Windows runtime testing.
+
+# Changelog
+
+## 0.5.0 — Native Protection Foundation
+
+- Added C++17 Windows Service and Authenticode client targets.
+- Added read-only local Named Pipe protocol with a restrictive ACL, remote-client rejection, first-instance binding, request/file-size limits and bounded I/O waits.
+- Added pipe-server authentication in the native client using the SCM service PID, registered binary path, actual process image path and SCM-configured LocalService account.
+- Added WinVerifyTrust Authenticode verification with cached-chain revocation checks and embedded signer thumbprint extraction.
+- Electron prefers the authenticated native verifier, labels the PowerShell fallback, and displays actual native service state.
+- Added service install, uninstall and Windows smoke-test scripts.
+- Configured a fixed machine-wide Program Files NSIS installation so elevated service installation only copies binaries from the protected application resources directory.
+- Hardened native Authenticode verification by holding a stable read-only file handle, rejecting final reparse points, and resolving the final local path from that handle before WinVerifyTrust and signer extraction.
+- Improved service startup failure reporting and require an authenticated native-client status handshake before the installer reports success.
+- Added a guarded machine-wide NSIS uninstall hook that removes the native service on app removal but leaves it in place during upgrades.
+- Hardened service reinstall/uninstall waits and used stable Windows SIDs for directory ACLs.
+- Added packaged-resource lookup for the authenticated native client.
+- Expanded the regression suite to 137 checks and added native source, installer and path-stability contract checks.
+- Native C++ has not yet been compiled or run on Windows; live Windows validation remains a release gate.
+
+## 0.4.1 — Feature activation and Windows integrations
+
+- Added a local email-attachment scanning workflow.
+- Added Windows camera/microphone privacy audit and Windows VPN profile management.
+- Hardened renderer IPC and added regression tests for integration routes.
+
+## 0.4.0 — Signed intelligence and defensive engine upgrade
+
+- Added signed definition bundle verification, allowlist support, archive inspection limits and improved quarantine metadata authentication.
+
+## 0.5.4
+
+- Fixed the no-pinned-key regression test to explicitly point at a deliberately missing test-only public-key path.
+- The test is now isolated from a developer checkout's legitimate `engine/trusted-definition-key.pem`.
+- Added an explicit assertion that signed-bundle verification fails closed when no public key is configured.
+- No production key-loading behaviour or key material was changed.

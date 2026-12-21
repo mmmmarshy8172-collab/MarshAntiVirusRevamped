@@ -1,0 +1,27 @@
+MarshAntiVirus 0.5.3 — Safe Storage Startup Fix
+
+Validation performed in the project workspace:
+- `node test/engine.test.js`: 150 checks passed.
+- `npm run check`: passed, including JavaScript syntax checks and native-service static package checks.
+- ZIP packaging is verified separately after extraction.
+
+New regression coverage:
+- Electron 45+ safeStorage.decryptStringAsync() object return shape `{ result, shouldReEncrypt }`.
+- Credential unwrapping and persistence of rotated ciphertext.
+- Quarantine key unwrapping, strict base64 checks and exact 32-byte key requirement.
+- Legacy synchronous safeStorage API compatibility.
+- Quarantine protected-key rotation and restore after rotation.
+- Existing DPAPI-protected quarantine key is preserved if secure storage is unavailable.
+- Dashboard startup continues when quarantine key initialization fails; add/restore remain disabled and existing quarantine data is preserved.
+
+Root cause from the Windows startup log:
+Electron safeStorage.decryptStringAsync() returns an object containing `result` and `shouldReEncrypt`. The 0.5.2 adapter passed that whole object to Buffer.from(clear, 'base64') in main.js during Quarantine.init(), causing ERR_INVALID_ARG_TYPE before BrowserWindow creation.
+
+Important limitations:
+- The Electron application was not executed on Windows in this environment.
+- The native Windows service source is carried forward unchanged; the 0.5.3 package still needs a fresh Windows installer build and live smoke test.
+- The npm dependency audit/prerelease packaging toolchain has not been revalidated by this safeStorage-only patch. Do not bypass the audit gate.
+- These tests are regression checks, not antivirus effectiveness certification.
+
+Existing quarantine data:
+The patch does not delete, reset or replace an unreadable quarantine key. If the protected key still cannot be opened, the dashboard opens with a warning and quarantine add/restore are disabled. Preserve `%APPDATA%\MarshAntiVirus\quarantine` for troubleshooting; do not delete it.
