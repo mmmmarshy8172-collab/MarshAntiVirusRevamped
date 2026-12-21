@@ -5,8 +5,13 @@
   "compatibility_date": "2026-12-20",
   "workers_dev": true,
   "vars": {
-    "DEFINITIONS_ORIGIN": "https://muddy-unit-9c45.mmmmarshy8172.workers.dev/",
     "GITHUB_OWNER": "mmmmarshy8172-collab",
     "GITHUB_REPO": "MarshAntiVirusRevamped"
-  }
+  },
+  "services": [
+    {
+      "binding": "DEFINITIONS_SERVICE",
+      "service": "muddy-unit-9c45"
+    }
+  ]
 }
