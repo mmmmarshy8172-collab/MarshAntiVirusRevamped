@@ -13,7 +13,8 @@ const required = [
   'native-service/test-native-service.ps1',
   'native-service/remove-service.ps1',
   'build/installer.nsh',
-  'engine/nativeServiceClient.js'
+  'engine/nativeServiceClient.js',
+  'engine/platformSecurity.js'
 ];
 for (const file of required) {
   const target = path.join(root, file);
@@ -51,7 +52,7 @@ if (!uninstall.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resourc
   process.exit(1);
 }
 const installScript = fs.readFileSync(path.join(root, 'native-service/install-service.ps1'), 'utf8');
-if (!installScript.includes('EXPECTED_SOURCE') || !installScript.includes('ProgramW6432') || !installScript.includes('NT AUTHORITY\\LocalService') || !installScript.includes('--status') || !installScript.includes("$status.version -ne '0.5.10'") || !installScript.includes("'binPath='") || !installScript.includes("'obj='") || !installScript.includes("'start='")) { console.error('Automatic service installer must verify protected Program Files binaries and an authenticated 0.5.10 service handshake.'); process.exit(1); }
+if (!installScript.includes('EXPECTED_SOURCE') || !installScript.includes('ProgramW6432') || !installScript.includes('NT AUTHORITY\\LocalService') || !installScript.includes('--status') || !installScript.includes("$status.version -ne '0.5.11'") || !installScript.includes("'binPath='") || !installScript.includes("'obj='") || !installScript.includes("'start='")) { console.error('Automatic service installer must verify protected Program Files binaries and an authenticated 0.5.11 service handshake.'); process.exit(1); }
 if (!installScript.includes("'sdset', $serviceName, $serviceSddl") || !installScript.includes("(A;;CCLCRC;;;AU)")) { console.error('Service installer must restrict standard users to read-only SCM access.'); process.exit(1); }
 const nativeSmoke = fs.readFileSync(path.join(root, 'native-service/test-native-service.ps1'), 'utf8');
 if (!nativeSmoke.includes('CommonSecurityDescriptor') || !nativeSmoke.includes('forbiddenControlMask') || !nativeSmoke.includes('SERVICE_QUERY_STATUS')) { console.error('Native service smoke test must verify read-only standard-user service permissions.'); process.exit(1); }
@@ -66,12 +67,12 @@ if (pkg.build.nsis.include !== 'build/installer.nsh' || !pkg.build.fileOptions.e
   console.error('The service removal script and NSIS hook must be included in the installer.');
   process.exit(1);
 }
-if (pkg.version !== '0.5.10' || pkg.build.nsis.perMachine !== true || pkg.build.nsis.allowToChangeInstallationDirectory !== false || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionService.exe') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionClient.exe')) {
+if (pkg.version !== '0.5.11' || pkg.build.nsis.perMachine !== true || pkg.build.nsis.allowToChangeInstallationDirectory !== false || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionService.exe') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionClient.exe')) {
   console.error('Native service build resource or package version is misconfigured.');
   process.exit(1);
 }
 if (/\bOpenProcess\s*\(/.test(client) || client.includes('QueryFullProcessImageNameW')) { console.error('Native client must not require interactive users to query the LocalService process object.'); process.exit(1); }
 if (!client.includes('status.dwProcessId != serverPid') || !client.includes('status.dwServiceType & SERVICE_WIN32_OWN_PROCESS') || !client.includes('config->dwServiceType & SERVICE_WIN32_OWN_PROCESS')) { console.error('Native client is missing SCM PID and own-process service-type binding.'); process.exit(1); }
 for (const file of ['native-service/src/service-version.rc','native-service/src/client-version.rc']) { if (!fs.existsSync(path.join(root,file))) { console.error('Missing native VERSIONINFO resource:',file); process.exit(1); } }
-if (!source.includes('kVersion[] = "0.5.10"') || !cmake.includes('VERSION 0.5.10') || !fs.readFileSync(path.join(root,'native-service/src/service-version.rc'),'utf8').includes('FILEVERSION 0,5,10,0') || !fs.readFileSync(path.join(root,'native-service/src/client-version.rc'),'utf8').includes('FILEVERSION 0,5,10,0')) { console.error('Native service and Windows file metadata versions must match package version 0.5.10.'); process.exit(1); }
+if (!source.includes('kVersion[] = "0.5.11"') || !cmake.includes('VERSION 0.5.11') || !fs.readFileSync(path.join(root,'native-service/src/service-version.rc'),'utf8').includes('FILEVERSION 0,5,10,0') || !fs.readFileSync(path.join(root,'native-service/src/client-version.rc'),'utf8').includes('FILEVERSION 0,5,10,0')) { console.error('Native service and Windows file metadata versions must match package version 0.5.11.'); process.exit(1); }
 console.log('Native service static package checks passed. Live Windows compilation and service tests are still required.');
