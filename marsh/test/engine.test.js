@@ -472,7 +472,7 @@ ok(uiChannels.every(channel => allowedChannels.has(channel)), 'Every renderer IP
 ok(uiChannels.every(channel => mainChannels.has(channel)), 'Every renderer IPC call has a registered main-process handler');
 const htmlScriptHashes = [...uiHtml.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map(match => 'sha256-' + crypto.createHash('sha256').update(match[1], 'utf8').digest('base64'));
 const htmlCsp = (uiHtml.match(/Content-Security-Policy" content="([^"]+)"/i) || [])[1] || '';
-ok(htmlScriptHashes.length > 0 && htmlScriptHashes.every(hash => htmlCsp.includes("'" + hash + "'")), 'Content Security Policy quotes and matches every inline script hash in the dashboard');
+ok(htmlScriptHashes.every(hash => htmlCsp.includes("'" + hash + "'")) && /(?:^|;)\\s*script-src\\s[^;]*'self'/.test(htmlCsp) && !/(?:^|;)\\s*script-src\\s[^;]*'unsafe-inline'/.test(htmlCsp), 'Content Security Policy allows only self-hosted dashboard scripts and hashes any remaining inline scripts');
 ok(/grid-template-rows:minmax\(0,1fr\) 76px/.test(uiHtml) && /main\{grid-column:1;grid-row:1/.test(uiHtml) && /navwrap\{grid-column:1;grid-row:2/.test(uiHtml), 'Dashboard explicitly places scrollable main content above a persistent bottom navigation bar');
 ok(uiBridge.includes('Promise.allSettled') && uiBridge.includes("call('quar:status')") && uiBridge.includes("addEventListener('click', () => refresh()"), 'Dashboard loads statistics independently and exposes a retryable data refresh');
 ok(uiBridge.includes('Secure preload bridge is unavailable') && uiBridge.includes('Application bridge unavailable'), 'Dashboard reports a missing preload bridge instead of silently remaining in a loading state');
