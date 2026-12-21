@@ -1,3 +1,11 @@
+## 0.5.11 — Windows security posture visibility
+
+- Added a read-only Protection-page assessment for Secure Boot, TPM, VBS/HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, vulnerable-driver blocklist policy, Defender real-time/Tamper Protection, and Controlled Folder Access.
+- Unknown or unavailable Windows evidence remains explicitly unknown; the assessment does not change Windows security settings.
+- The UI explicitly reports that Marsh's own minifilter, ELAM, and PPL components are not included or registered. No kernel driver is installed or loaded by this release.
+- Added a staged kernel-protection roadmap covering Microsoft minifilter altitude assignment, driver signing/certification, isolated VM testing, and ELAM/PPL prerequisites.
+- Aligned desktop, lockfile, browser extension, native service/client metadata, installer validation, and regression tests at 0.5.11.
+
 ## 0.5.10 — Desktop release update detection
 
 - Ensure the desktop release-checking code is included in the next installable release; the published 0.5.9 tag was built without it.
