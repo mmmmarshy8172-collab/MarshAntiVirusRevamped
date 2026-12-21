@@ -527,7 +527,7 @@ ok(uiBridge.includes("button.disabled = true") && uiBridge.includes("b.disabled 
   ok(toolsDashboard.includes('Email attachment scanner') && toolsBridge.includes("setTool('Email attachment scanner'"), 'Email attachment scanning has an actionable dashboard card and local scanner handler');
   ok(toolsDashboard.includes('Camera & microphone privacy') && toolsBridge.includes("setTool('Camera & microphone privacy'"), 'Camera/microphone privacy audit has an actionable dashboard card and Windows handlers');
   ok(toolsDashboard.includes('Windows VPN connections') && toolsBridge.includes("setTool('Windows VPN connections'"), 'Windows VPN profile management has an actionable dashboard card and Windows handlers');
-  ok(!toolsBridge.includes('Not in this version') && !toolsHtml.includes('Not implemented in this build'), 'Former coming-soon protection switches are removed instead of presented as inactive controls');
+  ok(!toolsBridge.includes('Not in this version') && !toolsDashboard.includes('Not implemented in this build'), 'Former coming-soon protection switches are removed instead of presented as inactive controls');
   const preloadText = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
   const mainText = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
   const ipcChannels = ['attachments:scan','vpn:list','vpn:connect','vpn:disconnect','vpn:settings','privacy:audit','privacy:open'];
