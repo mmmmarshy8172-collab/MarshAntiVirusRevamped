@@ -257,6 +257,67 @@ $('#nativeServiceInstallHelp')?.addEventListener('click', () => {
 });
 refreshNativeService();
 
+function postureLabel(value) {
+  const labels = {
+    enabled: 'Enabled',
+    disabled: 'Disabled',
+    unknown: 'Could not verify',
+    running: 'Running',
+    'configured-not-running': 'Configured, but not running',
+    'not-configured': 'Not configured',
+    'not-reported-running': 'Not reported as running',
+    'enabled-by-hvci': 'Enforced while Memory Integrity is running',
+    audit: 'Audit mode',
+    'block-disk-modification-only': 'Blocks disk modification only',
+    'audit-disk-modification-only': 'Audit mode for disk modification',
+    'not-included-in-this-build': 'Not included in this build',
+    'not-installed': 'Not installed',
+    'not-registered': 'Not registered'
+  };
+  return labels[value] || 'Could not verify';
+}
+function tpmLabel(tpm) {
+  if (!tpm || tpm.present === 'unknown') return 'Could not verify TPM presence';
+  if (tpm.present === 'disabled') return 'Not present';
+  if (tpm.ready === 'enabled') return 'Present and ready';
+  if (tpm.ready === 'disabled') return 'Present, but not ready';
+  return 'Present; readiness could not be verified';
+}
+async function refreshPlatformSecurity() {
+  const badge = $('#platformPostureBadge'), summary = $('#platformPostureSummary'), list = $('#platformPostureList');
+  if (!badge || !summary || !list) return;
+  badge.textContent = 'Checking'; badge.className = 'pill wr';
+  list.replaceChildren();
+  try {
+    const report = await call('security:posture');
+    const rows = [
+      ['Secure Boot', postureLabel(report.secureBoot)],
+      ['TPM', tpmLabel(report.tpm)],
+      ['Virtualization-based security', postureLabel(report.vbs)],
+      ['Memory Integrity (HVCI)', postureLabel(report.hvci)],
+      ['Kernel-mode stack protection', postureLabel(report.kernelStackProtection)],
+      ['Secure Launch', postureLabel(report.secureLaunch)],
+      ['SMM firmware measurement', postureLabel(report.smmFirmwareMeasurement)],
+      ['Vulnerable-driver blocklist', postureLabel(report.vulnerableDriverBlocklist)],
+      ['Defender real-time protection', postureLabel(report.defender?.realtime)],
+      ['Defender Tamper Protection', postureLabel(report.defender?.tamperProtection)],
+      ['Controlled Folder Access', postureLabel(report.controlledFolderAccess)],
+      ['Marsh file-system minifilter', postureLabel(report.marsh?.minifilter)],
+      ['Marsh ELAM', postureLabel(report.marsh?.elam)],
+      ['Marsh PPL registration', postureLabel(report.marsh?.ppl)]
+    ];
+    for (const [name, value] of rows) list.append(itemRow('cpu', name, value));
+    badge.textContent = 'Read-only assessment'; badge.className = 'pill wr';
+    summary.textContent = 'Windows-reported security settings were collected. These controls can strengthen Windows, but they do not prove the computer is clean. Marsh does not yet have its own kernel minifilter or certified ELAM/PPL protection.';
+  } catch (error) {
+    badge.textContent = 'Unavailable'; badge.className = 'pill bd';
+    summary.textContent = 'Windows security posture could not be assessed: ' + (error.message || String(error));
+    list.append(itemRow('alert', 'Assessment unavailable', 'No settings are assumed to be enabled when Windows cannot report them.'));
+  }
+}
+$('#platformPostureRefresh')?.addEventListener('click', refreshPlatformSecurity);
+refreshPlatformSecurity();
+
 /* ---- tools ---- */
 const tool = n => $$('#toolgrid .card').find(c => c.querySelector('h2').textContent === n);
 const setTool = (n, text, label, f) => { const c = tool(n); if (!c) return; if (text) c.querySelector('p').textContent = text; const b = c.querySelector('button'); if (label) b.textContent = label; b.onclick = f; b.disabled = false; return c; };
