@@ -4,7 +4,7 @@ cd /d "%~dp0"
 
 echo ========================================
 echo       MarshAntiVirus Windows Builder
-echo              Version 0.5.6
+echo              Version 0.5.7
 echo ========================================
 echo.
 
@@ -109,7 +109,7 @@ if errorlevel 1 goto failed
 
 echo.
 echo SUCCESS. Installer created at:
-echo %CD%\dist\MarshAntiVirus-Setup-0.5.6.exe
+echo %CD%\dist\MarshAntiVirus-Setup-0.5.7.exe
 echo.
 echo NOTE: The native service and authenticated IPC client are included; install the service separately with:
 echo       resources\native-service\install-service.bat (Run as administrator)
