@@ -48,7 +48,7 @@ The source-build scripts require Node.js 22.12+, npm, CMake, and the Visual Stud
 
 ## 0.5.11 platform posture reporting
 
-The desktop Protection page now displays a read-only assessment of Windows-reported Secure Boot, TPM, VBS/HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, vulnerable-driver blocklist policy, Defender real-time/Tamper Protection, and Controlled Folder Access state. Unknown results remain unknown; Marsh does not change these settings.
+The desktop Protection page now displays a read-only assessment of Windows version, Secure Boot, TPM, VBS, Credential Guard, HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, hypervisor-enforced paging translation, vulnerable-driver blocklist policy, Defender real-time/behavior/network/PUA/cloud/Tamper Protection, Attack Surface Reduction rule modes, and Controlled Folder Access. Unknown results remain unknown; Marsh does not change these settings. The vulnerable-driver blocklist is reported independently and is never inferred from HVCI.
 
 This assessment does not mean Marsh has kernel enforcement. The current package still has no Marsh file-system minifilter driver, ELAM driver, or PPL registration. See [KERNEL-SECURITY-ROADMAP.md](../KERNEL-SECURITY-ROADMAP.md) for the staged design and signing/testing gates.
 
