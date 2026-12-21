@@ -186,12 +186,13 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
   const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
   ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.8', 'Browser extension version matches the desktop package release version 0.5.8');
+  ok(navigationExtensionManifest.host_permissions.includes('http://*/*') && navigationExtensionManifest.host_permissions.includes('https://*/*') && !navigationExtensionManifest.optional_host_permissions, 'Browser extension requests the HTTP/HTTPS host access required for warning-page redirects');
   ok(MarshRules.normalizeDomains(['Example.COM.'])[0] === 'example.com', 'Browser extension normalizes valid trailing-dot domains like the desktop verifier');
   ok(MarshRules.normalizeThumbprints(['aa '.repeat(20)])[0] === 'AA'.repeat(20), 'Browser extension normalizes certificate thumbprints consistently');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
-  ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension uses host-permission-free block actions for signed malicious domains');
+  ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'redirect' && rule.action.redirect.extensionPath === '/blocked.html'), 'Browser extension redirects signed malicious domains to the Marsh warning page');
   const reportedHostRule = MarshRules.makeRules(['0089.mywbe3.com'])[0];
-  ok(reportedHostRule.condition.requestDomains[0] === '0089.mywbe3.com' && reportedHostRule.condition.resourceTypes.includes('main_frame'), 'Browser extension creates a top-level blocking rule for the reported malicious hostname');
+  ok(reportedHostRule.condition.requestDomains[0] === '0089.mywbe3.com' && reportedHostRule.condition.resourceTypes.includes('main_frame') && reportedHostRule.action.type === 'redirect', 'Browser extension creates a top-level warning-page rule for the reported malicious hostname');
   ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
     rule.condition.resourceTypes.includes('main_frame') &&
     rule.condition.resourceTypes.includes('sub_frame') &&
@@ -199,8 +200,8 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     'Browser extension domain rules explicitly cover top-level navigation, subframes and other request types');
   const extensionBackground = fs.readFileSync(path.join(__dirname, '../browser-extension/background.js'), 'utf8');
   const extensionPopup = fs.readFileSync(path.join(__dirname, '../browser-extension/popup.js'), 'utf8');
-  ok(extensionBackground.includes('navigationRules: rules.filter') && extensionPopup.includes('status.navigationRules') && extensionPopup.includes('Signed domain blocking is active'),
-    'Browser extension reports installed top-level block rules without claiming redirect-page behavior');
+  ok(extensionBackground.includes('navigationRules: rules.filter') && extensionPopup.includes('status.navigationRules') && extensionBackground.includes("origins: ['http://*/*', 'https://*/*']") && extensionPopup.includes('status.siteAccess'),
+    'Browser extension validates all-sites access required for signed warning-page redirects');
   ok(extensionBackground.includes('const REFRESH_INTERVAL_MINUTES = 30;') && (extensionBackground.match(/periodInMinutes: REFRESH_INTERVAL_MINUTES/g) || []).length === 2,
     'Signed definitions refresh every 30 minutes after install and browser startup');
   const desktopPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../engine/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
