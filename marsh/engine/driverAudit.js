@@ -38,7 +38,9 @@ function normalizeInventory(input, options = {}) {
   const limit = Number.isInteger(options.limit) ? Math.max(1, Math.min(MAX_DRIVER_RECORDS, options.limit)) : MAX_DRIVER_RECORDS;
   const map = new Map();
   let rejected = 0;
-  for (const raw of rows) {
+  let truncated = false;
+  for (let index = 0; index < rows.length; index++) {
+    const raw = rows[index];
     if (!raw || typeof raw !== 'object') { rejected++; continue; }
     const name = text(raw.name || raw.Name, 256);
     const path = windowsDriverPath(raw.path || raw.PathName || raw.driverPath);
@@ -66,10 +68,10 @@ function normalizeInventory(input, options = {}) {
       deviceInstances: Number.isFinite(Number(raw.deviceInstances)) ? Math.max(0, Math.min(10000, Number(raw.deviceInstances))) : 0,
       inventorySource: 'Windows system-driver inventory'
     });
-    if (map.size >= limit) break;
+    if (map.size >= limit && index < rows.length - 1) { truncated = true; break; }
   }
   const items = [...map.values()];
-  return { items, totalReported: rows.length, returned: items.length, rejected, truncated: rows.length > limit };
+  return { items, totalReported: rows.length, returned: items.length, rejected, truncated };
 }
 
 function assess(driver, scan) {
