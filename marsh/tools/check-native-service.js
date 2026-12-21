@@ -8,6 +8,7 @@ const required = [
   'native-service/src/service.cpp',
   'native-service/src/client.cpp',
   'native-service/install-service.bat',
+  'native-service/install-service.ps1',
   'native-service/uninstall-service.bat',
   'native-service/test-native-service.ps1',
   'native-service/remove-service.ps1',
@@ -49,17 +50,20 @@ if (!uninstall.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resourc
   console.error('Native service uninstall must only run from the protected Program Files install and wait for a clean stop.');
   process.exit(1);
 }
+const installScript = fs.readFileSync(path.join(root, 'native-service/install-service.ps1'), 'utf8');
+if (!installScript.includes('EXPECTED_SOURCE') || !installScript.includes('NT AUTHORITY\\LocalService') || !installScript.includes('--status') || !installScript.includes("$status.version -ne '0.5.7'")) { console.error('Automatic service installer must verify protected Program Files binaries and an authenticated 0.5.7 service handshake.'); process.exit(1); }
 const nsisInclude = fs.readFileSync(path.join(root, 'build/installer.nsh'), 'utf8');
+if (!nsisInclude.includes('customInstall') || !nsisInclude.includes('install-service.ps1') || !nsisInclude.includes('ExecWait')) { console.error('NSIS setup must invoke the automatic native service installer.'); process.exit(1); }
 if (!removeScript.includes('MarshProtectionService') || !removeScript.includes('Remove-Item') || !removeScript.toLowerCase().includes('expectedsource') || !removeScript.includes('Administrator') || !nsisInclude.includes('customUnInstall') || !nsisInclude.includes('isUpdated') || !nsisInclude.includes('remove-service.ps1')) {
   console.error('NSIS uninstall hook must preserve service on update and remove it before deleting the app.');
   process.exit(1);
 }
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-if (pkg.build.nsis.include !== 'build/installer.nsh' || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/remove-service.ps1')) {
+if (pkg.build.nsis.include !== 'build/installer.nsh' || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/remove-service.ps1') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/install-service.ps1')) {
   console.error('The service removal script and NSIS hook must be included in the installer.');
   process.exit(1);
 }
-if (pkg.version !== '0.5.6' || pkg.build.nsis.perMachine !== true || pkg.build.nsis.allowToChangeInstallationDirectory !== false || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionService.exe') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionClient.exe')) {
+if (pkg.version !== '0.5.7' || pkg.build.nsis.perMachine !== true || pkg.build.nsis.allowToChangeInstallationDirectory !== false || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionService.exe') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/bin/MarshProtectionClient.exe')) {
   console.error('Native service build resource or package version is misconfigured.');
   process.exit(1);
 }
