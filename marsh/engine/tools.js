@@ -297,37 +297,65 @@ function Resolve-DriverImagePath([string]$value) {
   } catch { return '' }
 }
 
-$pnpByFile = @{}
+$pnpByPath = @{}
+$pnpPackageRows = @()
+$pnpAssociationAvailable = $true
 try {
-  foreach ($p in @(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction Stop)) {
-    $driverName = [string]$p.DriverName
-    $leaf = [System.IO.Path]::GetFileName($driverName).ToLowerInvariant()
-    if ([string]::IsNullOrWhiteSpace($leaf)) { continue }
-    if (-not $pnpByFile.ContainsKey($leaf)) {
-      $signedValue = $null
-      if ($null -ne $p.IsSigned) { $signedValue = [bool]$p.IsSigned }
-      $pnpByFile[$leaf] = [pscustomobject]@{
-        provider = [string]$p.DriverProviderName
-        signer = [string]$p.Signer
-        version = [string]$p.DriverVersion
-        driverDate = [string]$p.DriverDate
-        infName = [string]$p.InfName
-        pnpReportedSigned = $signedValue
-        deviceInstances = 1
+  $pnpDrivers = @(Get-CimInstance -ClassName Win32_PnPSignedDriver -ErrorAction Stop | Select-Object -First 1024)
+  foreach ($p in $pnpDrivers) {
+    $associatedFiles = @()
+    try {
+      $associatedFiles = @(Get-CimAssociatedInstance -InputObject $p -Association Win32_PnPSignedDriverCIMDataFile -ResultRole Dependent -ErrorAction Stop)
+    } catch {}
+    foreach ($associatedFile in $associatedFiles) {
+      $imagePath = Resolve-DriverImagePath ([string]$associatedFile.Name)
+      if ([string]::IsNullOrWhiteSpace($imagePath)) { continue }
+      $key = $imagePath.ToLowerInvariant()
+      $provider = [string]$p.DriverProviderName
+      $signer = [string]$p.Signer
+      $version = [string]$p.DriverVersion
+      $infName = [string]$p.InfName
+      $date = [string]$p.DriverDate
+      $signedState = $null
+      if ($null -ne $p.IsSigned) { $signedState = [bool]$p.IsSigned }
+      if (-not $pnpByPath.ContainsKey($key)) {
+        $pnpByPath[$key] = [pscustomobject]@{
+          providers = @()
+          signers = @()
+          versions = @()
+          infNames = @()
+          driverDates = @()
+          signedStates = @()
+          deviceInstances = 0
+        }
       }
-    } else {
-      $pnpByFile[$leaf].deviceInstances++
+      $meta = $pnpByPath[$key]
+      if (-not [string]::IsNullOrWhiteSpace($provider) -and $meta.providers -notcontains $provider) { $meta.providers = @($meta.providers + $provider) }
+      if (-not [string]::IsNullOrWhiteSpace($signer) -and $meta.signers -notcontains $signer) { $meta.signers = @($meta.signers + $signer) }
+      if (-not [string]::IsNullOrWhiteSpace($version) -and $meta.versions -notcontains $version) { $meta.versions = @($meta.versions + $version) }
+      if (-not [string]::IsNullOrWhiteSpace($infName) -and $meta.infNames -notcontains $infName) { $meta.infNames = @($meta.infNames + $infName) }
+      if (-not [string]::IsNullOrWhiteSpace($date) -and $meta.driverDates -notcontains $date) { $meta.driverDates = @($meta.driverDates + $date) }
+      if ($null -ne $signedState -and $meta.signedStates -notcontains $signedState) { $meta.signedStates = @($meta.signedStates + $signedState) }
+      $meta.deviceInstances++
     }
   }
-} catch {}
+} catch { $pnpAssociationAvailable = $false }
 
 $allRows = @()
+$registeredPaths = @{}
 $systemRows = @(Get-CimInstance -ClassName Win32_SystemDriver -ErrorAction Stop)
 foreach ($d in $systemRows) {
   $imagePath = Resolve-DriverImagePath ([string]$d.PathName)
   if ([string]::IsNullOrWhiteSpace($imagePath)) { continue }
-  $leaf = [System.IO.Path]::GetFileName($imagePath).ToLowerInvariant()
-  $pnp = $pnpByFile[$leaf]
+  $key = $imagePath.ToLowerInvariant()
+  $registeredPaths[$key] = $true
+  $meta = $pnpByPath[$key]
+  $providerValues = if ($null -ne $meta) { @($meta.providers) } else { @() }
+  $signerValues = if ($null -ne $meta) { @($meta.signers) } else { @() }
+  $versionValues = if ($null -ne $meta) { @($meta.versions) } else { @() }
+  $dateValues = if ($null -ne $meta) { @($meta.driverDates) } else { @() }
+  $infValues = if ($null -ne $meta) { @($meta.infNames) } else { @() }
+  $signedValues = if ($null -ne $meta) { @($meta.signedStates) } else { @() }
   $allRows += [pscustomobject]@{
     name = [string]$d.Name
     displayName = [string]$d.DisplayName
@@ -335,19 +363,54 @@ foreach ($d in $systemRows) {
     state = [string]$d.State
     startMode = [string]$d.StartMode
     serviceType = [string]$d.ServiceType
-    provider = if ($null -ne $pnp) { $pnp.provider } else { '' }
-    signer = if ($null -ne $pnp) { $pnp.signer } else { '' }
-    version = if ($null -ne $pnp) { $pnp.version } else { '' }
-    driverDate = if ($null -ne $pnp) { $pnp.driverDate } else { '' }
-    infName = if ($null -ne $pnp) { $pnp.infName } else { '' }
-    pnpReportedSigned = if ($null -ne $pnp) { $pnp.pnpReportedSigned } else { $null }
-    deviceInstances = if ($null -ne $pnp) { $pnp.deviceInstances } else { 0 }
+    provider = if ($providerValues.Count -eq 1) { [string]$providerValues[0] } else { '' }
+    providers = $providerValues
+    signer = if ($signerValues.Count -eq 1) { [string]$signerValues[0] } else { '' }
+    signers = $signerValues
+    version = if ($versionValues.Count -eq 1) { [string]$versionValues[0] } else { '' }
+    driverDate = if ($dateValues.Count -eq 1) { [string]$dateValues[0] } else { '' }
+    infName = if ($infValues.Count -eq 1) { [string]$infValues[0] } else { '' }
+    metadataAmbiguous = $providerValues.Count -gt 1 -or $signerValues.Count -gt 1
+    pnpReportedSigned = if ($signedValues.Count -eq 1) { [bool]$signedValues[0] } else { $null }
+    deviceInstances = if ($null -ne $meta) { [int]$meta.deviceInstances } else { 0 }
+  }
+}
+# Include PnP package .sys images even when there is no active/registered
+# Win32_SystemDriver service entry for that image.
+foreach ($key in $pnpByPath.Keys) {
+  if ($registeredPaths.ContainsKey($key)) { continue }
+  $meta = $pnpByPath[$key]
+  $imagePath = $key
+  $providerValues = @($meta.providers)
+  $signerValues = @($meta.signers)
+  $versionValues = @($meta.versions)
+  $dateValues = @($meta.driverDates)
+  $infValues = @($meta.infNames)
+  $signedValues = @($meta.signedStates)
+  $allRows += [pscustomobject]@{
+    name = [System.IO.Path]::GetFileName($imagePath)
+    displayName = [System.IO.Path]::GetFileName($imagePath)
+    path = $imagePath
+    state = 'Not registered as a system driver service'
+    startMode = 'Unknown'
+    serviceType = 'PnP package image'
+    provider = if ($providerValues.Count -eq 1) { [string]$providerValues[0] } else { '' }
+    providers = $providerValues
+    signer = if ($signerValues.Count -eq 1) { [string]$signerValues[0] } else { '' }
+    signers = $signerValues
+    version = if ($versionValues.Count -eq 1) { [string]$versionValues[0] } else { '' }
+    driverDate = if ($dateValues.Count -eq 1) { [string]$dateValues[0] } else { '' }
+    infName = if ($infValues.Count -eq 1) { [string]$infValues[0] } else { '' }
+    metadataAmbiguous = $providerValues.Count -gt 1 -or $signerValues.Count -gt 1
+    pnpReportedSigned = if ($signedValues.Count -eq 1) { [bool]$signedValues[0] } else { $null }
+    deviceInstances = [int]$meta.deviceInstances
   }
 }
 $ordered = @($allRows | Sort-Object @{ Expression = { if ($_.state -eq 'Running') { 0 } else { 1 } } }, @{ Expression = { if ($_.startMode -in @('Boot','System')) { 0 } else { 1 } } }, name)
 [pscustomobject]@{
   totalReported = $allRows.Count
-  drivers = @($ordered | Select-Object -First 512)
+  pnpAssociationAvailable = $pnpAssociationAvailable
+  drivers = @($ordered | Select-Object -First 2048)
 } | ConvertTo-Json -Compress -Depth 5
 `;
   const result = await runPowerShell(script, 45000);
