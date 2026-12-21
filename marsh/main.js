@@ -662,6 +662,68 @@ H('clip:copy', t => {
   }, 20000);
 });
 
+/* ---- application release update check ---- */
+const RELEASE_METADATA_URL = 'https://marsh-update-hub.mmmmarshy8172.workers.dev/metadata/latest.json';
+let latestAppRelease = null;
+function compareVersions(a, b) {
+  const parse = value => {
+    const match = String(value || '').trim().replace(/^v/i, '').match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?$/);
+    return match ? match.slice(1, 4).map(Number) : null;
+  };
+  const left = parse(a), right = parse(b);
+  if (!left || !right) return null;
+  for (let i = 0; i < 3; i++) if (left[i] !== right[i]) return left[i] > right[i] ? 1 : -1;
+  return 0;
+}
+async function checkApplicationUpdate() {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(RELEASE_METADATA_URL, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      redirect: 'error',
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error('Update service returned HTTP ' + response.status + '.');
+    const metadata = await response.json();
+    if (!metadata || metadata.product !== 'MarshAntiVirus' || metadata.prerelease === true ||
+        typeof metadata.version !== 'string' ||
+        typeof metadata.releaseNotesUrl !== 'string' ||
+        !/^https:\\/\\/github\\.com\\/[^/]+\\/[^/]+\\/releases\\/tag\\/[A-Za-z0-9._-]+$/.test(metadata.releaseNotesUrl)) {
+      throw new Error('Update service returned invalid release metadata.');
+    }
+    const comparison = compareVersions(metadata.version, app.getVersion());
+    if (comparison === null) throw new Error('The installed or published version format is invalid.');
+    if (comparison > 0) {
+      latestAppRelease = metadata;
+      const message = 'Version ' + metadata.version + ' is available. You have ' + app.getVersion() + '.';
+      evt('info', 'MarshAntiVirus update available', message, false);
+      if (Notification.isSupported()) {
+        const notice = new Notification({ title: 'MarshAntiVirus update available', body: message, icon: icon() });
+        notice.on('click', () => shell.openExternal(metadata.releaseNotesUrl).catch(error => console.error('[MarshAntiVirus] Could not open release notes:', error)));
+        notice.show();
+      } else if (win && !win.isDestroyed()) {
+        const choice = await dialog.showMessageBox(win, {
+          type: 'info',
+          buttons: ['View release', 'Later'],
+          defaultId: 0,
+          cancelId: 1,
+          message: 'MarshAntiVirus ' + metadata.version + ' is available.',
+          detail: 'Installed version: ' + app.getVersion() + '\\nThe update will not be installed automatically.'
+        });
+        if (choice.response === 0) await shell.openExternal(metadata.releaseNotesUrl);
+      }
+    } else {
+      latestAppRelease = metadata;
+    }
+  } catch (error) {
+    console.warn('[MarshAntiVirus] Application update check failed:', error && error.message || error);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 /* ---- periodic signed security-data refresh ---- */
 async function updateConfiguredFeeds() {
   const settings = store.get().settings;
@@ -814,12 +876,18 @@ app.whenReady().then(async () => {
 
   setTimeout(() => updateConfiguredFeeds().catch(error => evt('warn', 'Security-data update failed', error.message)), 5000);
 
+  // Check the desktop application release independently of signed definition updates.
+  setTimeout(() => checkApplicationUpdate(), 8000);
+
   const updateTimer = setInterval(
     () => updateConfiguredFeeds().catch(error => evt('warn', 'Security-data update failed', error.message)),
     15 * 60 * 1000
   );
 
   updateTimer.unref?.();
+
+  const appUpdateTimer = setInterval(() => checkApplicationUpdate(), 6 * 60 * 60 * 1000);
+  appUpdateTimer.unref?.();
 }).catch(error => {
   console.error('[MarshAntiVirus] Fatal startup error:', error);
 
