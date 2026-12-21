@@ -22,7 +22,7 @@ $userAces = @($descriptor.DiscretionaryAcl | Where-Object { $_ -is [System.Secur
 if ($userAces.Count -ne 1) { throw 'Expected exactly one read-only Authenticated Users service ACE.' }
 $userMask = [int]$userAces[0].AccessMask
 $requiredQueryMask = 0x20005 # READ_CONTROL | SERVICE_QUERY_CONFIG | SERVICE_QUERY_STATUS
-$forbiddenControlMask = 0x000F0032 # DELETE, WRITE_DAC, WRITE_OWNER, CHANGE_CONFIG, START, STOP
+$forbiddenControlMask = 0x000D0032 # DELETE, WRITE_DAC, WRITE_OWNER, CHANGE_CONFIG, START, STOP
 if (($userMask -band $requiredQueryMask) -ne $requiredQueryMask -or ($userMask -band $forbiddenControlMask) -ne 0) {
   throw ('Marsh service DACL is not read-only for standard users (mask 0x{0:X}).' -f $userMask)
 }
