@@ -18,7 +18,7 @@ Marsh Web Protection is the Chrome/Edge Manifest V3 browser extension bundled wi
 - Ed25519 signature verification, pinned key ID validation, validity-window checks, sequence anti-rollback, and same-sequence content consistency checks are enforced before changing rules.
 - The extension installs up to **5,000** domain rules. Each rule covers top-level navigation, subframes, and supported request types. Larger signed domain lists are rejected instead of being silently truncated.
 - Domain names are normalized (including trailing dots) before rule creation. Certificate thumbprints are normalized before canonical signature verification.
-- The extension blocks domains in the signed bundle. It does not inspect page text, identify every phishing page, scan downloads, or replace Microsoft Defender.
+- The extension redirects visits to domains in the signed bundle to a packaged Marsh-branded **Website blocked** warning page. It does not inspect page text, identify every phishing page, scan downloads, or replace Microsoft Defender.
 
 ## Permissions
 
