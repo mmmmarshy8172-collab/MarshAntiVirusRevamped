@@ -127,7 +127,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     'import plist from "plist";',
     "import plist_1 from 'plist';",
     'import { parse } from "plist";'
-  ].join('\\n');
+  ].join('\n');
   const plistPatchedSource = PlistCompat.replaceDefaultPlistImports(plistImportSource);
   ok(plistPatchedSource.includes('import * as plist from "plist";') &&
     plistPatchedSource.includes("import * as plist_1 from 'plist';") &&
