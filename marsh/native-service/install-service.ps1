@@ -66,7 +66,7 @@ try {
 
     Invoke-Sc -ScArguments @('create', $serviceName, "binPath= `"$serviceExe`"", 'start= auto', 'obj= NT AUTHORITY\LocalService', 'DisplayName= Marsh Protection Service')
     Invoke-Sc -ScArguments @('description', $serviceName, 'MarshAntiVirus read-only native verification and service IPC component')
-    Invoke-Sc -ScArguments @('failure', $serviceName, 'reset= 86400', 'actions= restart/5000/restart/15000/restart/60000')
+    Invoke-Sc -ScArguments @('failure', $serviceName, 'reset=', '86400', 'actions=', 'restart/5000/restart/15000/restart/60000')
     Invoke-Sc -ScArguments @('failureflag', $serviceName, '1')
     Invoke-Sc -ScArguments @('start', $serviceName)
 
