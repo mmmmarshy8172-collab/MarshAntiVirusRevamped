@@ -184,8 +184,8 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ]);
   ok(processAlerts.length === 1 && processAlerts[0].confidence === 'review-required' && !('commandLine' in processAlerts[0]), 'Process lineage scanner reports encoded PowerShell from Office without exposing full command lines');
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
-  const extensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
-  ok(extensionManifest.version === '0.5.3', 'Browser navigation fix ships as a new extension version for Chrome reload/update detection');
+  const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
+  ok(navigationExtensionManifest.version === '0.5.3', 'Browser navigation fix ships as a new extension version for Chrome reload/update detection');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
   ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
   ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
