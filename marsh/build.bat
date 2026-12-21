@@ -112,7 +112,7 @@ echo SUCCESS. Installer created at:
 echo %CD%\dist\MarshAntiVirus-Setup-0.5.7.exe
 echo.
 echo NOTE: The elevated NSIS installer now installs and verifies the native service automatically.
-echo       resources\native-service\install-service.bat (Run as administrator)
+echo       If automatic installation fails, retry resources\native-service\install-service.bat as administrator.
 echo NOTE: The native service currently offers read-only status and Authenticode verification.
 echo       File scanning and monitoring still run in the desktop process.
 echo NOTE: This installer is not Authenticode-signed unless you configure a valid release certificate.
@@ -122,7 +122,7 @@ pause
 exit /b 0
 
 :check_source
-for %%F in ("engine\scanner.js" "engine\defs.js" "engine\archives.js" "engine\pe.js" "engine\authenticode.js" "engine\processSignals.js" "engine\quarantine.js" "engine\electronSafeStorage.js" "app\index.html" "app\bridge.js" "main.js" "preload.js" "test\engine.test.js" "browser-extension\manifest.json" "browser-extension\background.js" "browser-extension\rules.js" "browser-extension\icons\marsh-16.png" "browser-extension\icons\marsh-48.png" "browser-extension\icons\marsh-128.png" "tools\generate-definition-keys.js" "tools\sign-definitions.js" "tools\check-signing-key.js" "tools\check-native-service.js" "engine\nativeServiceClient.js" "native-service\CMakeLists.txt" "native-service\src\service.cpp" "native-service\install-service.bat" "native-service\uninstall-service.bat" "native-service\test-native-service.ps1" "native-service\remove-service.ps1" "native-service\src\client.cpp" "native-service\src\service-version.rc" "native-service\src\client-version.rc" "build\installer.nsh" "assets\icon.ico" "assets\shield-mark.png" "assets\logo-mark.png") do (
+for %%F in ("engine\scanner.js" "engine\defs.js" "engine\archives.js" "engine\pe.js" "engine\authenticode.js" "engine\processSignals.js" "engine\quarantine.js" "engine\electronSafeStorage.js" "app\index.html" "app\bridge.js" "main.js" "preload.js" "test\engine.test.js" "browser-extension\manifest.json" "browser-extension\background.js" "browser-extension\rules.js" "browser-extension\icons\marsh-16.png" "browser-extension\icons\marsh-48.png" "browser-extension\icons\marsh-128.png" "tools\generate-definition-keys.js" "tools\sign-definitions.js" "tools\check-signing-key.js" "tools\check-native-service.js" "engine\nativeServiceClient.js" "native-service\CMakeLists.txt" "native-service\src\service.cpp" "native-service\install-service.bat" "native-service\install-service.ps1" "native-service\uninstall-service.bat" "native-service\test-native-service.ps1" "native-service\remove-service.ps1" "native-service\src\client.cpp" "native-service\src\service-version.rc" "native-service\src\client-version.rc" "build\installer.nsh" "assets\icon.ico" "assets\shield-mark.png" "assets\logo-mark.png") do (
   if not exist %%F (
     echo ERROR: Required source file is missing: %%~F
     echo Check Windows Security Protection History before restoring anything.
