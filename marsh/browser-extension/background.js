@@ -138,6 +138,28 @@ chrome.webNavigation.onBeforeNavigate.addListener(details => {
 }, { url: [{ schemes: ['http', 'https'] }] });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message && message.type === 'block-suspicious-page') {
+    const tabId = _sender && _sender.tab && _sender.tab.id;
+    const senderUrl = String(_sender && _sender.url || '');
+    let parsed;
+    try { parsed = new URL(senderUrl); } catch { sendResponse({ ok: false, error: 'Invalid page origin.' }); return false; }
+    const score = Number(message.score), independentSignals = Number(message.independentSignals);
+    const findings = Array.isArray(message.findings) ? message.findings.filter(x => typeof x === 'string').slice(0, 8).map(x => x.slice(0, 240)) : [];
+    if (_sender.id !== chrome.runtime.id || !Number.isInteger(tabId) || tabId < 0 ||
+        !['http:', 'https:'].includes(parsed.protocol) || !Number.isFinite(score) ||
+        score < 85 || independentSignals < 2 || findings.length < 2) {
+      sendResponse({ ok: false, error: 'Local block threshold was not met.' }); return false;
+    }
+    const hostname = parsed.hostname.toLowerCase();
+    const key = 'marshBlockedHost:' + tabId;
+    chrome.storage.session.set({ [key]: {
+      hostname, source: 'local-code-review', score: Math.min(100, Math.round(score)),
+      findings, capturedAt: Date.now()
+    }}).then(() => chrome.tabs.update(tabId, { url: chrome.runtime.getURL('blocked.html') }))
+      .then(() => sendResponse({ ok: true, hostname }))
+      .catch(error => sendResponse({ ok: false, error: String(error && error.message || error).slice(0, 200) }));
+    return true;
+  }
   if (message && message.type === 'get-blocked-host') {
     const tabId = Number(message.tabId);
     const extensionPage = String(_sender && _sender.url || '').startsWith('chrome-extension://' + chrome.runtime.id + '/blocked.html');
@@ -147,7 +169,12 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       const entry = data[key];
       await chrome.storage.session.remove(key);
       const fresh = entry && Date.now() - Number(entry.capturedAt) <= 30000;
-      sendResponse({ hostname: fresh ? String(entry.hostname || '') : '' });
+      sendResponse({
+        hostname: fresh ? String(entry.hostname || '') : '',
+        source: fresh ? String(entry.source || 'signed-domain-list') : '',
+        score: fresh ? Number(entry.score || 0) : 0,
+        findings: fresh && Array.isArray(entry.findings) ? entry.findings.slice(0, 8) : []
+      });
     }).catch(() => sendResponse({ hostname: '' }));
     return true;
   }
