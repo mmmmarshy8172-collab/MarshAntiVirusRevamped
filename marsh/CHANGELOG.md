@@ -1,6 +1,7 @@
 ## 0.5.11 — Windows security posture visibility
 
-- Added a read-only Protection-page assessment for Secure Boot, TPM, VBS/HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, vulnerable-driver blocklist policy, Defender real-time/Tamper Protection, and Controlled Folder Access.
+- Expanded the read-only Protection-page assessment to include Windows version, Secure Boot, TPM, VBS, Credential Guard, HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, hypervisor-enforced paging translation, vulnerable-driver blocklist policy, Defender real-time/behavior/network/PUA/cloud/Tamper Protection, Attack Surface Reduction rule modes, and Controlled Folder Access.
+- Removed an unsafe inference that HVCI being active proves the separate vulnerable-driver blocklist policy is enabled; missing policy evidence remains unknown.
 - Unknown or unavailable Windows evidence remains explicitly unknown; the assessment does not change Windows security settings.
 - The UI explicitly reports that Marsh's own minifilter, ELAM, and PPL components are not included or registered. No kernel driver is installed or loaded by this release.
 - Added a staged kernel-protection roadmap covering Microsoft minifilter altitude assignment, driver signing/certification, isolated VM testing, and ELAM/PPL prerequisites.
