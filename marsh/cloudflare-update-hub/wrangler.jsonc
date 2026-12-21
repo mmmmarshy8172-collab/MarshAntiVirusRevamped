@@ -13,5 +13,15 @@
       "binding": "DEFINITIONS_SERVICE",
       "service": "muddy-unit-9c45"
     }
+  ],
+  "ratelimits": [
+    {
+      "name": "AI_RATE_LIMITER",
+      "namespace_id": "862741",
+      "simple": {
+        "limit": 10,
+        "period": 60
+      }
+    }
   ]
 }
