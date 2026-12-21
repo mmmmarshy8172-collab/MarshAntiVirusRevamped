@@ -9,7 +9,7 @@ const INVOKE_CHANNELS = new Set([
   'dlg:confirm', 'dlg:target', 'dlg:files', 'scan:cancel', 'scan:start',
   'tools:junk', 'tools:shred', 'tools:startup', 'tools:startupSet', 'tools:pwned', 'defender:status',
   'defs:signed', 'fw:mode', 'fw:list', 'fw:block', 'fw:pick', 'fw:unblock',
-  'defender:update', 'defender:scan', 'defender:history', 'processes:scan',
+  'defender:update', 'defender:scan', 'defender:history', 'defender:enable-protection', 'processes:scan',
   'attachments:scan', 'vpn:list', 'vpn:connect', 'vpn:disconnect', 'vpn:settings', 'privacy:audit', 'privacy:open',
   'clip:copy'
 ]);

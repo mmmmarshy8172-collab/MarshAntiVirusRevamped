@@ -1,4 +1,4 @@
-## 0.5.11 review-branch follow-up — browser inspection and malware-ML prototype
+## 0.5.11 review-branch follow-up — Defender protection activation\n\n- Added an administrator-confirmed action to enable and verify Microsoft Defender real-time, behavior, script and Controlled Folder Access protections. It does not disable Tamper Protection or alter allowed-app/protected-folder lists.\n- Clarified that system-wide pre-execution and ransomware prevention are supplied by Windows Defender when its engine and controls are active; Marsh's own minifilter and canary containment remain unfinished.\n\n## 0.5.11 review-branch follow-up — browser inspection and malware-ML prototype
 
 - Added bounded, local browser-page analysis for suspicious inline dynamic execution, risky credential-form destinations and hidden unsandboxed frames. The extension warns rather than auto-blocking heuristic-only findings and does not upload page contents.
 - Documented browser inspection limits: external script responses, full network bodies and download bytes are not comprehensively scanned.

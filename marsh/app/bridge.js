@@ -326,15 +326,32 @@ async function refreshPlatformSecurity() {
       ['Marsh ELAM', postureLabel(report.marsh?.elam)],
       ['Marsh PPL registration', postureLabel(report.marsh?.ppl)]
     ];
+    const defenderLayersActive = report.defender?.realtime === 'enabled' && report.defender?.behaviorMonitoring === 'enabled' && report.controlledFolderAccess === 'enabled';
+    const enableButton = $('#enableDefenderProtection');
+    if (enableButton) {
+      enableButton.disabled = defenderLayersActive;
+      enableButton.textContent = defenderLayersActive ? 'Defender real-time + ransomware protection enabled' : 'Enable Defender real-time + ransomware protection';
+    }
     for (const [name, value] of rows) list.append(itemRow('cpu', name, value));
     badge.textContent = 'Read-only assessment'; badge.className = 'pill wr';
-    summary.textContent = 'Windows-reported security settings were collected. These controls can strengthen Windows, but they do not prove the computer is clean. Marsh does not yet have its own kernel minifilter or certified ELAM/PPL protection.';
+    summary.textContent = defenderLayersActive ? 'Windows confirms Defender real-time scanning, behavior monitoring and Controlled Folder Access are enabled. These Windows-owned controls provide the system-wide file and ransomware layer; Marsh’s own file watchers remain supplemental and Marsh does not yet have its own kernel minifilter.' : 'Windows security settings were collected. Enable the Defender real-time and Controlled Folder Access layers above for system-wide file and ransomware protection. Marsh’s own watchers remain supplemental; this does not certify the computer clean.';
   } catch (error) {
     badge.textContent = 'Unavailable'; badge.className = 'pill bd';
     summary.textContent = 'Windows security posture could not be assessed: ' + (error.message || String(error));
     list.append(itemRow('alert', 'Assessment unavailable', 'No settings are assumed to be enabled when Windows cannot report them.'));
   }
 }
+$('#enableDefenderProtection')?.addEventListener('click', async () => {
+  const button = $('#enableDefenderProtection');
+  const approved = await call('dlg:confirm', 'Enable Microsoft Defender protections?', 'Marsh will ask Windows to enable real-time file scanning, behavior monitoring, script scanning and Controlled Folder Access. Controlled Folder Access can stop untrusted apps from changing files in protected folders, so some legitimate apps may need to be reviewed and allowed by you in Windows Security. This requires administrator approval. Marsh will not disable Tamper Protection or add applications to an allowlist.');
+  if (!approved) return;
+  button.disabled = true;
+  try {
+    await call('defender:enable-protection');
+    toast('Windows confirmed Defender real-time and ransomware protections are enabled.');
+  } catch (error) { fail(error); }
+  finally { button.disabled = false; await refreshPlatformSecurity(); }
+});
 $('#platformPostureRefresh')?.addEventListener('click', refreshPlatformSecurity);
 refreshPlatformSecurity();
 

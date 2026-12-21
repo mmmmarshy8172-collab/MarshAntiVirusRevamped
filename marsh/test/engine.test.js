@@ -800,6 +800,20 @@ ok(postureRoutine.includes('Confirm-SecureBootUEFI') && postureRoutine.includes(
   postureRoutine.includes('Get-MpComputerStatus') && !/Set-MpPreference|reg\s+add|bcdedit/i.test(postureRoutine),
   'Windows posture assessment reads platform controls without changing boot, Defender or registry settings');
 
+const defenderEnableTools = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
+const defenderEnableMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const defenderEnablePreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
+const defenderEnableUi = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+const enableStart = defenderEnableTools.indexOf('async function enableDefenderProtection()');
+const enableEnd = defenderEnableTools.indexOf('async function runningProcesses()', enableStart);
+const enableRoutine = enableStart >= 0 && enableEnd > enableStart ? defenderEnableTools.slice(enableStart, enableEnd) : '';
+ok(enableRoutine.includes('Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableScriptScanning $false') &&
+  enableRoutine.includes('-EnableControlledFolderAccess Enabled') && enableRoutine.includes('Get-MpComputerStatus') &&
+  !/DisableTamperProtection|Add-MpPreference|Remove-MpPreference/.test(enableRoutine),
+  'Defender activation only enables real-time, behavior, script and CFA protection without weakening Tamper Protection or replacing allowlists');
+ok(defenderEnableMain.includes("H('defender:enable-protection'") && defenderEnablePreload.includes("'defender:enable-protection'") &&
+  defenderEnableUi.includes('enableDefenderProtection'),
+  'Defender activation uses a guarded main-process IPC route and confirmed UI');
 const nativeSource = fs.readFileSync(path.join(__dirname, '../native-service/src/service.cpp'), 'utf8');
 const nativeCmake = fs.readFileSync(path.join(__dirname, '../native-service/CMakeLists.txt'), 'utf8');
 const nativePreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');

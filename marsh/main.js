@@ -253,6 +253,12 @@ H('defender:scan', async (mode, target) => {
   return result;
 });
 
+H('defender:enable-protection', async () => {
+  const result = await T.enableDefenderProtection();
+  evt('info', 'Microsoft Defender protections enabled', 'Real-time, behavior, script and Controlled Folder Access settings were verified in Windows.');
+  return result;
+});
+
 H('defender:history', () => T.defenderHistory());
 H('shield:get', () => S().shields);
 H('shield:set', (id, on) => shield(id, on));

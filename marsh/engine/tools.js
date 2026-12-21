@@ -544,6 +544,50 @@ ConvertTo-Json -InputObject $items -Compress -Depth 4
   }));
 }
 
+async function enableDefenderProtection() {
+  if (!WIN) throw new Error('Microsoft Defender protection controls are available on Windows only.');
+  const script = `
+$ErrorActionPreference = 'Stop'
+$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+$principal = [Security.Principal.WindowsPrincipal]::new($identity)
+if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+  throw 'Administrator approval is required. Close Marsh, relaunch it with Run as administrator, and retry.'
+}
+$before = Get-MpPreference -ErrorAction Stop
+$beforeCfa = [int]$before.EnableControlledFolderAccess
+# Only enable protection. Existing protected-folder and allowed-app lists are
+# not supplied or overwritten. Tamper Protection and other settings stay on.
+Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableScriptScanning $false -RealTimeScanDirection Both -EnableControlledFolderAccess Enabled -ErrorAction Stop
+$after = Get-MpPreference -ErrorAction Stop
+$status = Get-MpComputerStatus -ErrorAction Stop
+$enabled = ([bool]$status.RealTimeProtectionEnabled) -and ([bool]$status.BehaviorMonitorEnabled) -and ([int]$after.EnableControlledFolderAccess -eq 1) -and (-not [bool]$after.DisableScriptScanning)
+$result = [pscustomobject]@{
+  enabled = $enabled
+  realTimeProtection = [bool]$status.RealTimeProtectionEnabled
+  behaviorMonitoring = [bool]$status.BehaviorMonitorEnabled
+  scriptScanning = -not [bool]$after.DisableScriptScanning
+  controlledFolderAccess = [int]$after.EnableControlledFolderAccess
+  previousControlledFolderAccess = $beforeCfa
+  tamperProtection = if ($null -ne $status.IsTamperProtected) { [bool]$status.IsTamperProtected } else { $null }
+}
+if (-not $enabled) { throw ('Windows did not confirm all requested protections. Result: ' + ($result | ConvertTo-Json -Compress)) }
+$result | ConvertTo-Json -Compress
+`;
+  const result = await runPowerShell(script, 45000);
+  if (!result.ok) {
+    const detail = String(result.err || result.out || 'Windows did not confirm the requested protection settings.').slice(0, 800);
+    throw new Error('Windows Defender protection could not be enabled or verified. Marsh did not disable Tamper Protection or change allowed-app lists. Check Windows Security or device policy, and keep Microsoft Defender enabled. ' + detail);
+  }
+  const payload = parseJsonOutput(result.out);
+  if (!payload || payload.enabled !== true || payload.controlledFolderAccess !== 1 ||
+      payload.realTimeProtection !== true || payload.behaviorMonitoring !== true || payload.scriptScanning !== true) {
+    throw new Error('Windows returned an incomplete protection status. Refresh the Windows security assessment before relying on this setting.');
+  }
+  return { enabled: true, realTimeProtection: true, behaviorMonitoring: true, scriptScanning: true,
+    controlledFolderAccess: 'enabled', previousControlledFolderAccess: Number(payload.previousControlledFolderAccess),
+    tamperProtection: payload.tamperProtection === true };
+}
+
 async function runningProcesses() {
   if (!WIN) throw new Error('Running executable inspection is available on Windows only.');
   // Command lines are held transiently in the main process for local pattern
@@ -793,4 +837,4 @@ ConvertTo-Json -InputObject @($rows.ToArray()) -Compress -Depth 3
   return normalizePrivacyRows(parseJsonOutput(result.out, []));
 }
 
-module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };
+module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, enableDefenderProtection, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };

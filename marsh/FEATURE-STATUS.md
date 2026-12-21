@@ -5,9 +5,9 @@ This status distinguishes working integrations from aspirations. A feature is no
 | Capability | Honest status | Current implementation and what is still required |
 |---|---|---|
 | Local file scanning | Partial | SHA-256 signed definitions, bounded PE/script heuristics and bounded ZIP inspection. RAR/7z/CAB/ISO, every file type and unlimited file sizes are not covered. |
-| Real-time file monitoring | Partial | Best-effort Node watchers for selected user folders while the desktop app runs. No system-wide coverage, kernel callbacks or guaranteed interception. |
-| System-wide pre-execution interception | No | No Marsh file-system minifilter is present. This can be built on Windows Filter Manager, but requires a minimal driver, Microsoft-assigned altitude, signed production package, HVCI/compatibility validation and independent attach/health tests before it can be called Yes. |
-| Ransomware protection | Partial | Session canaries and file-change burst alerts. They do not contain the responsible process or guarantee prevention/recovery. Windows Defender Controlled Folder Access is read-only assessed; Marsh does not silently change it. |
+| Real-time file protection | Yes via Microsoft Defender when Windows reports it active | Marsh now offers an explicit, administrator-confirmed action to enable Defender real-time, behavior and script scanning, then verifies the reported state. Marsh's own Node watchers still cover selected folders only; keep Defender as the system-wide engine. |
+| System-wide pre-execution protection | Yes via Microsoft Defender when its real-time engine is active | Windows Defender scans files as Windows sees them and can block detected files/processes. Marsh itself still has no minifilter driver; a Marsh-owned pre-operation filter remains a separate signed-driver milestone. |
+| Ransomware protection | Yes via Microsoft Defender Controlled Folder Access when enabled | Marsh now offers a confirmed action to enable and verify Defender Controlled Folder Access, alongside real-time/behavior protection. CFA can block untrusted apps from changing protected folders. Marsh canaries remain alert-only and do not provide rollback or guaranteed recovery. |
 | Browser malware/phishing analysis | Partial | Signed domain blocking plus bounded local DOM/inline-script checks for suspicious dynamic execution, unsafe credential destinations and hidden unsandboxed frames. Heuristics warn only. External script response bodies, all network responses and downloaded file bytes are not comprehensively inspected. |
 | Phishing and scam protection | Partial | Page indicators can identify certain suspicious credential and script patterns. No broad reputation/brand impersonation engine, payment-fraud coverage or guarantee against new phishing pages. |
 | Non-LLM malware AI | Algorithm prototype | Local L2-regularized logistic-regression feature extraction, inference, and a guarded trainer now exist. No model is bundled or active: a representative, provenance-tracked benign/malicious PE dataset and held-out validation meeting the false-positive/recall gates are required before installing weights. It is not an LLM and sends no files to a cloud model. |
@@ -18,7 +18,7 @@ This status distinguishes working integrations from aspirations. A feature is no
 | Identity monitoring | No | No identity or dark-web monitoring feature is included. |
 | Driver safety | Read-only audit | Driver images, including signed drivers, are inspected for evidence; the audit never automatically disables, blocks, modifies or quarantines genuine drivers based on age, publisher or heuristics. |
 
-## Implementation gates before stronger claims
+The Defender “Yes” statuses are conditional on Windows reporting the Microsoft Defender engine active and the requested protections enabled. If another antivirus provider or device policy controls Defender, Marsh reports the actual state and does not force changes. These protections are Windows-owned, not a Marsh kernel driver.\n\n## Implementation gates before stronger claims
 
 ### File-system and kernel layer
 1. Continue with a minimal Windows Filter Manager minifilter prototype in observation-only mode. Keep complex parsing, ML, archive logic and network requests in user mode.

@@ -202,10 +202,10 @@ main{min-width:0;padding:2px 2px 24px}
   <div class="head"><h1>Protection</h1></div>
   <div class="g card" id="platformSecurityCard">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Windows security foundations</h2><span class="pill wr" id="platformPostureBadge">Checking</span></div>
-    <p id="platformPostureSummary" style="margin-top:10px">Reading Windows-reported boot, firmware, kernel-integrity, and Defender settings. This assessment does not change any Windows settings.</p>
+    <p id="platformPostureSummary" style="margin-top:10px">Review Windows-reported protections. Marsh can ask Windows Defender to enable real-time, behavior, script and Controlled Folder Access protections after your confirmation.</p>
     <div class="list" id="platformPostureList"></div>
-    <div class="row"><button class="btn sm" id="platformPostureRefresh">Refresh security assessment</button></div>
-    <p class="muted" style="margin-top:10px">This is a read-only configuration snapshot, not a malware scan or proof of kernel integrity. Marsh's own minifilter driver and ELAM/PPL integration are not included in this build.</p>
+    <div class="row"><button class="btn sm" id="platformPostureRefresh">Refresh security assessment</button><button class="btn sm" id="enableDefenderProtection">Enable Defender real-time + ransomware protection</button></div>
+    <p class="muted" style="margin-top:10px">The refresh is read-only. The enable action changes only the requested Defender protections after confirmation; it does not disable Tamper Protection or add applications to Defender's allowlist. Marsh's own minifilter and ELAM/PPL integration are not included in this build.</p>
   </div>
   <div class="g card mt" id="driverAuditCard">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Windows driver inspection</h2><span class="pill wr" id="driverAuditBadge">Not scanned</span></div>
