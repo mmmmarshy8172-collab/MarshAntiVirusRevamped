@@ -61,7 +61,7 @@ async function shred(file, passes = 3) {
   const fd = await fsp.open(file, 'r+');
   try {
     const opened = await fd.stat();
-    if (!sameFileIdentity(opened, st) || opened.size !== st.size || opened.mtimeMs !== st.mtimeMs) throw new Error('The selected file changed before it could be shredded.');
+    if (!sameFileIdentity(opened, st) || opened.size !== st.size || opened.mtimeMs !== st.mtimeMs) throw new Error('The selected file changed before it could be shredded. (diagnostic: ' + JSON.stringify({ platform: process.platform, pathDev: st.dev, handleDev: opened.dev, pathIno: st.ino, handleIno: opened.ino, pathBirth: st.birthtimeMs, handleBirth: opened.birthtimeMs, pathSize: st.size, handleSize: opened.size, pathMtime: st.mtimeMs, handleMtime: opened.mtimeMs }) + ')');
     const CH = 1 << 20, buf = Buffer.alloc(CH);
     for (let p = 0; p < passes; p++) {
       for (let o = 0; o < st.size; o += CH) {
