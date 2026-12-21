@@ -1,0 +1,102 @@
+$ErrorActionPreference = 'Stop'
+$serviceName = 'MarshProtectionService'
+$programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+$expectedSource = [IO.Path]::GetFullPath((Join-Path $programFiles 'MarshAntiVirus\resources\native-service'))
+$actualSource = [IO.Path]::GetFullPath((Split-Path -LiteralPath $PSCommandPath -Parent))
+$serviceDirectory = Join-Path $programFiles 'MarshAntiVirus\Service'
+$serviceExe = Join-Path $serviceDirectory 'MarshProtectionService.exe'
+$clientExe = Join-Path $serviceDirectory 'MarshProtectionClient.exe'
+$sc = Join-Path $env:SystemRoot 'System32\sc.exe'
+
+function Invoke-Sc {
+    param([string[]]$ScArguments)
+    & $script:sc @ScArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "sc.exe $($ScArguments -join ' ') failed with exit code $LASTEXITCODE."
+    }
+}
+
+try {
+    $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+    if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Administrator privileges are required. Run the MarshAntiVirus installer using its normal UAC prompt.'
+    }
+    if (-not [string]::Equals($actualSource, $expectedSource, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Refusing to install service binaries from an untrusted location: $actualSource"
+    }
+
+    foreach ($file in @('MarshProtectionService.exe', 'MarshProtectionClient.exe')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $actualSource $file) -PathType Leaf)) {
+            throw "Required native service file is missing: $file"
+        }
+    }
+
+    if (-not (Test-Path -LiteralPath $serviceDirectory)) {
+        New-Item -ItemType Directory -Path $serviceDirectory -Force | Out-Null
+    }
+
+    & (Join-Path $env:SystemRoot 'System32\icacls.exe') $serviceDirectory /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-19:(OI)(CI)RX' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not apply the protected service-directory permissions.' }
+
+    $existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+    if ($null -ne $existing) {
+        if ($existing.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
+            Stop-Service -Name $serviceName -Force -ErrorAction Stop
+            $existing = Get-Service -Name $serviceName
+            $existing.WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(25))
+        }
+        Invoke-Sc -ScArguments @('delete', $serviceName)
+        $deadline = [DateTime]::UtcNow.AddSeconds(20)
+        do {
+            $existing = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
+            if ($null -eq $existing) { break }
+            Start-Sleep -Milliseconds 500
+        } while ([DateTime]::UtcNow -lt $deadline)
+        if ($null -ne $existing) {
+            throw 'The previous Marsh service is still registered or marked for deletion. Close Services.msc and retry the installer.'
+        }
+    }
+
+    Copy-Item -LiteralPath (Join-Path $actualSource 'MarshProtectionService.exe') -Destination $serviceExe -Force
+    Copy-Item -LiteralPath (Join-Path $actualSource 'MarshProtectionClient.exe') -Destination $clientExe -Force
+
+    Invoke-Sc -ScArguments @('create', $serviceName, "binPath= `"$serviceExe`"", 'start= auto', 'obj= NT AUTHORITY\LocalService', 'DisplayName= Marsh Protection Service')
+    Invoke-Sc -ScArguments @('description', $serviceName, 'MarshAntiVirus read-only native verification and service IPC component')
+    Invoke-Sc -ScArguments @('failure', $serviceName, 'reset= 86400', 'actions= restart/5000/restart/15000/restart/60000')
+    Invoke-Sc -ScArguments @('failureflag', $serviceName, '1')
+    Invoke-Sc -ScArguments @('start', $serviceName)
+
+    $deadline = [DateTime]::UtcNow.AddSeconds(25)
+    do {
+        $service = Get-Service -Name $serviceName -ErrorAction Stop
+        if ($service.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Running) { break }
+        if ($service.Status -eq [System.ServiceProcess.ServiceControllerStatus]::Stopped) {
+            throw 'Marsh Protection Service stopped during startup. Windows service startup failed; see the Service Control Manager events for details.'
+        }
+        Start-Sleep -Milliseconds 500
+    } while ([DateTime]::UtcNow -lt $deadline)
+
+    $service = Get-Service -Name $serviceName -ErrorAction Stop
+    if ($service.Status -ne [System.ServiceProcess.ServiceControllerStatus]::Running) {
+        throw 'Marsh Protection Service did not reach RUNNING within 25 seconds.'
+    }
+
+    $statusOutput = & $clientExe --status 2>&1
+    $clientExit = $LASTEXITCODE
+    if ($clientExit -ne 0) {
+        throw "The native client could not complete its authenticated service handshake (exit $clientExit): $($statusOutput -join ' ')"
+    }
+    $statusText = ($statusOutput -join "`n").Trim()
+    try { $status = $statusText | ConvertFrom-Json -ErrorAction Stop }
+    catch { throw "The native service returned an invalid status response: $statusText" }
+    if (-not $status.ok -or $status.state -ne 'running' -or $status.version -ne '0.5.7') {
+        throw "The authenticated native service health check failed or returned an unexpected version. Response: $statusText"
+    }
+
+    Write-Output 'SUCCESS: Marsh Protection Service 0.5.7 is installed, running as LocalService, and passed its authenticated health check.'
+    exit 0
+}
+catch {
+    [Console]::Error.WriteLine("Marsh native service installation failed: $($_.Exception.Message)")
+    exit 1
+}
