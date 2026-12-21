@@ -146,10 +146,11 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
       state: 'Running'
     }
   ]);
-  ok(driverInventory.items.length === 1 &&
+  ok(driverInventory.items.length === 2 &&
     driverInventory.items[0].path === 'C:\\Windows\\System32\\drivers\\example.sys' &&
-    driverInventory.items[0].pnpReportedSigned === true,
-    'Driver inventory normalizes local system-driver paths and deduplicates records');
+    driverInventory.items[0].pnpReportedSigned === true &&
+    driverInventory.items[1].path === '',
+    'Driver inventory deduplicates local paths and retains unresolvable entries as not-assessed records');
   ok(DriverAudit.windowsDriverPath('\\\\server\\share\\remote.sys') === '' &&
     DriverAudit.windowsDriverPath('relative\\driver.sys') === '',
     'Driver inspection rejects UNC and relative paths instead of following them');
