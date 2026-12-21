@@ -2,6 +2,7 @@
 // Cleaner, shredder, startup manager, breach check, web shield (hosts file), firewall.
 const fs = require('fs'), fsp = fs.promises, path = require('path'), os = require('os'), crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
+const PlatformSecurity = require('./platformSecurity');
 const run = (c, a) => new Promise(res => execFile(c, a, { windowsHide: true, maxBuffer: 1 << 24, timeout: 15000 }, (e, o, er) => res({ ok: !e, out: o || '', err: (er || (e && e.message) || '').toString().trim() })));
 const WIN = process.platform === 'win32';
 const psQuote = value => "'" + String(value).replace(/'/g, "''") + "'";
@@ -174,6 +175,69 @@ $p = Get-MpPreference
     controlledFolderAccess: Number(status.EnableControlledFolderAccess ?? 0),
     signatureUpdated: status.AntivirusSignatureLastUpdated ? new Date(status.AntivirusSignatureLastUpdated).toISOString() : null
   };
+}
+
+/* ---- read-only Windows kernel and platform security posture ---- */
+async function securityPosture() {
+  if (!WIN) throw new Error('Windows security posture assessment is available on Windows only.');
+  const script = `
+$ErrorActionPreference = 'Stop'
+$secureBoot = $null
+try { $secureBoot = [bool](Confirm-SecureBootUEFI -ErrorAction Stop) } catch {}
+$tpmPresent = $null
+$tpmReady = $null
+try {
+  $tpm = Get-Tpm -ErrorAction Stop
+  $tpmPresent = [bool]$tpm.TpmPresent
+  $tpmReady = [bool]$tpm.TpmReady
+} catch {}
+$deviceGuard = $null
+try { $deviceGuard = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root/Microsoft/Windows/DeviceGuard -ErrorAction Stop } catch {}
+$hvciConfigured = @()
+$hvciRunning = @()
+if ($null -ne $deviceGuard) {
+  $hvciConfigured = @($deviceGuard.SecurityServicesConfigured | ForEach-Object { [int]$_ })
+  $hvciRunning = @($deviceGuard.SecurityServicesRunning | ForEach-Object { [int]$_ })
+}
+$vulnerableDriverBlocklist = $null
+try {
+  $ciConfig = Get-ItemProperty -LiteralPath 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\CI\\Config' -ErrorAction Stop
+  if ($null -ne $ciConfig.VulnerableDriverBlocklistEnable) {
+    $vulnerableDriverBlocklist = [int]$ciConfig.VulnerableDriverBlocklistEnable
+  }
+} catch {}
+$controlledFolderAccess = $null
+$defender = $null
+try {
+  $preferences = Get-MpPreference -ErrorAction Stop
+  $controlledFolderAccess = [int]$preferences.EnableControlledFolderAccess
+} catch {}
+try {
+  $status = Get-MpComputerStatus -ErrorAction Stop
+  $defender = [pscustomobject]@{
+    serviceEnabled = [bool]$status.AMServiceEnabled
+    antivirusEnabled = [bool]$status.AntivirusEnabled
+    realTimeProtectionEnabled = [bool]$status.RealTimeProtectionEnabled
+    tamperProtected = [bool]$status.IsTamperProtected
+  }
+} catch {}
+[pscustomobject]@{
+  secureBoot = $secureBoot
+  tpmPresent = $tpmPresent
+  tpmReady = $tpmReady
+  vbsStatus = if ($null -ne $deviceGuard) { [int]$deviceGuard.VirtualizationBasedSecurityStatus } else { $null }
+  hvciConfigured = $hvciConfigured
+  hvciRunning = $hvciRunning
+  vulnerableDriverBlocklist = $vulnerableDriverBlocklist
+  controlledFolderAccess = $controlledFolderAccess
+  defender = $defender
+} | ConvertTo-Json -Compress -Depth 5
+`;
+  const result = await runPowerShell(script, 30000);
+  if (!result.ok) throw new Error(result.err || 'Could not read Windows security posture.');
+  const raw = parseJsonOutput(result.out);
+  if (!raw || typeof raw !== 'object') throw new Error('Windows returned an invalid security posture response.');
+  return PlatformSecurity.normalize(raw);
 }
 
 async function defenderUpdate() {
@@ -476,4 +540,4 @@ ConvertTo-Json -InputObject @($rows.ToArray()) -Compress -Depth 3
   return normalizePrivacyRows(parseJsonOutput(result.out, []));
 }
 
-module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit };
+module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture };
