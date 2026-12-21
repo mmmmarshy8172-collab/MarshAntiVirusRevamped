@@ -1,4 +1,4 @@
-# Marsh native protection service (0.5.8)
+# Marsh native protection service (0.5.11)
 
 This directory contains two native Windows executables:
 
@@ -45,6 +45,12 @@ For diagnostics only, an administrator can run `test-native-service.ps1` from th
 ## Developer build prerequisites
 
 The source-build scripts require Node.js 22.12+, npm, CMake, and the Visual Studio C++ x64 toolchain. These are build-machine tools only; they are not prerequisites for someone installing the finished application. GitHub Actions supplies these tools to compile and package the release installer.
+
+## 0.5.11 platform posture reporting
+
+The desktop Protection page now displays a read-only assessment of Windows-reported Secure Boot, TPM, VBS/HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, vulnerable-driver blocklist policy, Defender real-time/Tamper Protection, and Controlled Folder Access state. Unknown results remain unknown; Marsh does not change these settings.
+
+This assessment does not mean Marsh has kernel enforcement. The current package still has no Marsh file-system minifilter driver, ELAM driver, or PPL registration. See [KERNEL-SECURITY-ROADMAP.md](../KERNEL-SECURITY-ROADMAP.md) for the staged design and signing/testing gates.
 
 ## Security boundaries
 
