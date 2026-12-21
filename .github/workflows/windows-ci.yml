@@ -1,0 +1,79 @@
+name: MarshAntiVirus Windows CI
+
+on:
+  push:
+    branches:
+      - main
+      - review/cloudflare-browser-updater
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x64:
+    name: Test and build Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: marsh
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+          cache: npm
+          cache-dependency-path: marsh/package-lock.json
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Verify required public signing keys
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Test-Path 'engine/trusted-definition-key.pem')) { throw 'Missing desktop definition public key.' }
+          if (-not (Test-Path 'browser-extension/trusted-definition-key.pem')) { throw 'Missing browser extension definition public key.' }
+          node tools/check-signing-key.js
+          if ($LASTEXITCODE -ne 0) { throw 'Signing-key preflight failed.' }
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: Build native Windows service and client
+        run: |
+          cmake -S native-service -B native-service/build -A x64
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build native-service/build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Run regression tests
+        run: npm test
+
+      - name: Run source and security checks
+        run: npm run check
+
+      - name: Build Windows installer
+        run: npm run dist
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarshAntiVirus-Setup-0.5.6-windows-x64
+          path: marsh/dist/MarshAntiVirus-Setup-0.5.6.exe
+          if-no-files-found: error
+          retention-days: 14
