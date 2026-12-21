@@ -193,6 +193,10 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     rule.condition.resourceTypes.includes('sub_frame') &&
     rule.condition.resourceTypes.length === 13),
     'Browser extension domain rules explicitly cover top-level navigation, subframes and other request types');
+  const extensionBackground = fs.readFileSync(path.join(__dirname, '../browser-extension/background.js'), 'utf8');
+  const extensionPopup = fs.readFileSync(path.join(__dirname, '../browser-extension/popup.js'), 'utf8');
+  ok(extensionBackground.includes('navigationRules: rules.filter') && extensionPopup.includes('status.navigationRules'),
+    'Browser extension reports how many installed signed rules cover top-level navigation');
   const desktopPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../engine/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   const extensionPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../browser-extension/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   ok(desktopPublic.equals(extensionPublic), 'Desktop engine and browser extension pin exactly the same Ed25519 definition key');
