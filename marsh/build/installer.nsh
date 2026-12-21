@@ -1,16 +1,36 @@
 !macro customInstall
-  ; The per-machine NSIS installer is elevated. Install and verify the LocalService
-  ; component after its protected Program Files resources have been extracted.
-  DetailPrint "Installing Marsh native protection service..."
+  ; NSIS is a per-machine x64 installer and is already elevated at this point.
+  ; Fail closed if any required native payload or built-in Windows PowerShell is absent.
+  IfFileExists "$INSTDIR\resources\native-service\MarshProtectionService.exe" +2 0
+    Goto missing_native_payload
+  IfFileExists "$INSTDIR\resources\native-service\MarshProtectionClient.exe" +2 0
+    Goto missing_native_payload
+  IfFileExists "$INSTDIR\resources\native-service\install-service.ps1" +2 0
+    Goto missing_native_payload
+  IfFileExists "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" +2 0
+    Goto missing_powershell
+
+  DetailPrint "Installing and verifying Marsh native protection service..."
   ClearErrors
   ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\resources\native-service\install-service.ps1"' $0
   ${if} ${Errors}
-    MessageBox MB_ICONEXCLAMATION|MB_OK "MarshAntiVirus was installed, but Windows could not run the native service installer. The desktop scanner remains available with its PowerShell Authenticode fallback. You can retry by running install-service.bat as administrator from the installed resources\native-service folder."
+    MessageBox MB_ICONSTOP|MB_OK "Windows could not start the native service installer. Setup cannot finish because a required component was not installed."
+    Abort
   ${ElseIf} $0 != 0
-    MessageBox MB_ICONEXCLAMATION|MB_OK "MarshAntiVirus was installed, but the native protection service did not pass its startup and authentication check. The desktop scanner remains available with its PowerShell Authenticode fallback. See the Windows Service Control Manager events, then retry install-service.bat as administrator from the installed resources\native-service folder."
+    MessageBox MB_ICONSTOP|MB_OK "The Marsh native service did not pass its installation and authenticated startup checks (exit code $0). Setup cannot finish with an incomplete installation. Check Windows Service Control Manager events or contact the project maintainer."
+    Abort
   ${Else}
     DetailPrint "Marsh native protection service installed and authenticated successfully."
   ${endIf}
+  Goto install_complete
+
+  missing_native_payload:
+    MessageBox MB_ICONSTOP|MB_OK "This installer is incomplete: a required Marsh native service file is missing. No complete installation was made."
+    Abort
+  missing_powershell:
+    MessageBox MB_ICONSTOP|MB_OK "Windows PowerShell is missing. This Windows installation cannot run the required service setup."
+    Abort
+  install_complete:
 !macroend
 
 !macro customUnInstall
