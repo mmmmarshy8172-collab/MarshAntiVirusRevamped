@@ -15,18 +15,25 @@
 
 ## What v0.5.11 actually does
 
-The Protection page performs a read-only query of Windows-reported security configuration:
+The Protection page performs read-only queries of Windows-reported security configuration:
 
-- UEFI Secure Boot status and TPM presence/readiness.
-- Virtualization-based security and Memory Integrity (HVCI).
-- Kernel-mode hardware-enforced stack protection, Secure Launch, and SMM firmware measurement indicators when Windows reports them.
-- The vulnerable-driver blocklist policy value when explicitly available, including the documented HVCI enforcement relationship.
-- Microsoft Defender service, antivirus, real-time, and Tamper Protection status.
-- Controlled Folder Access mode.
+- Windows version/build, UEFI Secure Boot status, and TPM presence/readiness.
+- Virtualization-based security, Credential Guard, Memory Integrity (HVCI), kernel-mode hardware-enforced stack protection, Secure Launch, SMM firmware measurement, and hypervisor-enforced paging translation when Windows reports them.
+- The vulnerable-driver blocklist policy value only when explicitly available. Marsh does not infer that a missing policy value is enabled merely because HVCI is running.
+- Microsoft Defender service, antivirus, real-time, behavior, network, potentially unwanted application, cloud, and Tamper Protection settings.
+- Attack Surface Reduction rule modes and Controlled Folder Access mode.
 
-The assessment never changes a setting. Missing values are shown as unknown, not guessed to be enabled or disabled.
+The Protection page also provides a manual, read-only driver audit:
 
-**Not implemented by Marsh in 0.5.11:** a file-system minifilter, an ELAM driver, PPL service registration, kernel memory scanning, firmware attestation, or an independent recovery environment. The native service still exposes status and Authenticode verification; it is not yet the scanning engine.
+- Enumerates registered Windows system-driver services using `Win32_SystemDriver` and enriches matching file names with Plug-and-Play provider, signer, package, and version metadata from `Win32_PnPSignedDriver`.
+- Inspects resolved local `.sys` images with SHA-256 definitions, bounded PE parsing, and Windows catalog-aware Authenticode verification. Signed drivers and publishers on Marsh's allowlist are still inspected.
+- Reports exact signed-definition matches, higher-confidence heuristic indicators, signature-review cases, low-confidence indicators, and incomplete inspections separately.
+- A complete hash is limited to files within the scanner's configured size cap; large, unreadable, unresolved, or structurally unparseable files are not reported as clean.
+- **No driver is automatically blocked, stopped, disabled, modified, or quarantined by this audit.** An unfamiliar publisher, missing signature, old version, or heuristic score is not by itself proof of malware.
+
+This is a bounded inventory of registered driver-service image paths, not a scan of every file in the Driver Store, every inactive device package, or a live kernel-memory inspection. The audit does not replace Windows Code Integrity, Defender, or Microsoft's vulnerable-driver blocklist. Missing Windows evidence remains unknown, not guessed.
+
+**Not implemented by Marsh in 0.5.11:** a file-system minifilter, ELAM driver, PPL service registration, kernel memory scanning, firmware attestation, or an independent recovery environment. The native service still exposes status and Authenticode verification; desktop driver inspection is currently a read-only user-mode operation, not an independent service or kernel enforcement engine.
 
 ## Target architecture
 
