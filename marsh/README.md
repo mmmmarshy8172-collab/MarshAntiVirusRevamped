@@ -8,7 +8,7 @@ MarshAntiVirus is a supplemental Windows security application with a Liquid Glas
 
 See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) and [`cloudflare-update-hub/README.md`](cloudflare-update-hub/README.md) for the GitHub Releases-backed Cloudflare Worker. It proxies the existing signed-definition feed and can stream approved assets from the latest published GitHub Release in the private repository. No R2 bucket is required.
 
-**Important: MarshAntiVirus does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.6, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
+**Important: MarshAntiVirus does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.7, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
 
 The Windows CI workflow currently builds and uploads a temporary Actions artifact; it does not publish a GitHub Release automatically. A release must be published separately with reviewed assets attached. This source/build package is not itself a compiled Windows installer.
 
@@ -76,14 +76,14 @@ Host the resulting bundle over HTTPS and configure its URL under Tools → Signe
 
 ## Install Marsh Web Protection in Chrome or Edge
 
-The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.6.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.7. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
+The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.7.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.7. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
 
 ## Build the Windows installer
 
 1. Generate and pin your own definition key as described above.
 2. Double-click `build.bat` from the `marsh` folder.
 3. The script compiles `MarshProtectionService.exe` and `MarshProtectionClient.exe`, installs dependencies, writes `package-lock.json` if missing, runs `npm audit --audit-level=high`, runs `npm test`, runs `npm run check`, and packages the x64 NSIS installer.
-4. The expected output is `dist\MarshAntiVirus-Setup-0.5.6.exe`.
+4. The expected output is `dist\MarshAntiVirus-Setup-0.5.7.exe`.
 
 The first dependency install needs internet access. Keep the generated `package-lock.json` with your release source and use `npm ci` for later reproducible builds. A high/critical audit finding or registry failure stops the release build; do not bypass it for public distribution.
 
