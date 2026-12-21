@@ -49,6 +49,7 @@
     "asar": true,
     "artifactName": "MarshAntiVirus-Setup-${version}.${ext}",
     "files": [
+      "package.json",
       "main.js",
       "preload.js",
       "engine/**",
