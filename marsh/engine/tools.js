@@ -193,8 +193,8 @@ try {
 } catch {}
 $deviceGuard = $null
 try { $deviceGuard = Get-CimInstance -ClassName Win32_DeviceGuard -Namespace root/Microsoft/Windows/DeviceGuard -ErrorAction Stop } catch {}
-$hvciConfigured = @()
-$hvciRunning = @()
+$hvciConfigured = $null
+$hvciRunning = $null
 if ($null -ne $deviceGuard) {
   $hvciConfigured = @($deviceGuard.SecurityServicesConfigured | ForEach-Object { [int]$_ })
   $hvciRunning = @($deviceGuard.SecurityServicesRunning | ForEach-Object { [int]$_ })
