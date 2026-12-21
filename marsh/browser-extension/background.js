@@ -2,6 +2,7 @@
 importScripts('rules.js');
 
 const ALARM = 'marsh-signed-definitions-refresh';
+const REFRESH_INTERVAL_MINUTES = 2;
 const DEFAULT_SIGNED_FEED_URL = 'https://muddy-unit-9c45.mmmmarshy8172.workers.dev/';
 const MAX_BUNDLE_BYTES = 30 * 1024 * 1024;
 const MAX_VALIDITY_MS = 366 * 24 * 60 * 60 * 1000;
@@ -107,11 +108,11 @@ async function refreshFeed() {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  chrome.alarms.create(ALARM, { periodInMinutes: REFRESH_INTERVAL_MINUTES });
   refreshFeed().catch(() => {});
 });
 chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create(ALARM, { periodInMinutes: 30 });
+  chrome.alarms.create(ALARM, { periodInMinutes: REFRESH_INTERVAL_MINUTES });
   refreshFeed().catch(() => {});
 });
 chrome.alarms.onAlarm.addListener(alarm => { if (alarm.name === ALARM) refreshFeed().catch(() => {}); });
