@@ -48,8 +48,14 @@ jobs:
           node tools/check-signing-key.js
           if ($LASTEXITCODE -ne 0) { throw 'Signing-key preflight failed.' }
 
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
+      - name: Read application version
+        id: version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Get-Content 'package.json' -Raw | ConvertFrom-Json
+          $appVersion = [string]$package.version
+          if ($appVersion -notmatch '^\\d+\\.\\d+\\.\\d+(?:[-+][0-9A-Za-z.-]+)?        run: npm ci --no-audit --no-fund
 
       - name: Audit dependencies
         run: npm audit --audit-level=moderate
@@ -69,7 +75,7 @@ jobs:
             $binary = Join-Path 'native-service/bin' $name
             if (-not (Test-Path $binary -PathType Leaf)) { throw "Fresh native build did not produce $name." }
             $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $binary))
-            if ($version.FileVersion -notlike '0.5.9*' -or $version.ProductVersion -notlike '0.5.9*') {
+            if ($version.FileVersion -notlike "$env:APP_VERSION*" -or $version.ProductVersion -notlike "$env:APP_VERSION*") {
               throw "$name has unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
             }
             # The finished installer must not depend on a separately installed
@@ -107,7 +113,7 @@ jobs:
             $packagedHash = (Get-FileHash -Algorithm SHA256 $packaged).Hash
             if ($builtHash -ne $packagedHash) { throw "$name in the installer does not match the freshly compiled binary." }
             $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $packaged))
-            if ($version.FileVersion -notlike '0.5.9*' -or $version.ProductVersion -notlike '0.5.9*') {
+            if ($version.FileVersion -notlike "$env:APP_VERSION*" -or $version.ProductVersion -notlike "$env:APP_VERSION*") {
               throw "Packaged $name has stale or unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
             }
           }
@@ -124,15 +130,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $manifest = Get-Content 'browser-extension/manifest.json' -Raw | ConvertFrom-Json
-          if ($manifest.version -ne '0.5.9') { throw "Browser extension version is $($manifest.version), expected 0.5.9." }
-          $archive = Join-Path (Resolve-Path 'dist') 'MarshAntiVirus-Web-Protection-0.5.9.zip'
+          if ($manifest.version -ne $env:APP_VERSION) { throw "Browser extension version is $($manifest.version), expected $env:APP_VERSION." }
+          $archive = Join-Path (Resolve-Path 'dist') "MarshAntiVirus-Web-Protection-$env:APP_VERSION.zip"
           if (Test-Path $archive) { Remove-Item -LiteralPath $archive -Force }
           Compress-Archive -Path 'browser-extension/*' -DestinationPath $archive -CompressionLevel Optimal
           $verify = Join-Path $env:RUNNER_TEMP 'marsh-extension-verify'
           if (Test-Path $verify) { Remove-Item -LiteralPath $verify -Recurse -Force }
           Expand-Archive -LiteralPath $archive -DestinationPath $verify
           $verifiedManifest = Get-Content (Join-Path $verify 'manifest.json') -Raw | ConvertFrom-Json
-          if ($verifiedManifest.version -ne '0.5.9') { throw 'Packaged browser extension manifest verification failed.' }
+          if ($verifiedManifest.version -ne $env:APP_VERSION) { throw 'Packaged browser extension manifest verification failed.' }
           foreach ($required in @('background.js','rules.js','popup.html','popup.js','popup.css','blocked.html','blocked.css','blocked.js','trusted-definition-key.pem','icons/marsh-16.png','icons/marsh-48.png','icons/marsh-128.png')) {
             if (-not (Test-Path (Join-Path $verify $required))) { throw "Browser extension package is missing $required." }
           }
@@ -140,15 +146,123 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MarshAntiVirus-Setup-0.5.9-windows-x64
-          path: marsh/dist/MarshAntiVirus-Setup-0.5.9.exe
+          name: MarshAntiVirus-Setup-${{ steps.version.outputs.version }}-windows-x64
+          path: marsh/dist/MarshAntiVirus-Setup-${{ steps.version.outputs.version }}.exe
           if-no-files-found: error
           retention-days: 14
 
       - name: Upload browser extension artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MarshAntiVirus-Web-Protection-0.5.9
-          path: marsh/dist/MarshAntiVirus-Web-Protection-0.5.9.zip
+          name: MarshAntiVirus-Web-Protection-${{ steps.version.outputs.version }}
+          path: marsh/dist/MarshAntiVirus-Web-Protection-${{ steps.version.outputs.version }}.zip
+          if-no-files-found: error
+          retention-days: 14
+) { throw "Invalid application version: $appVersion" }
+          "version=$appVersion" >> $env:GITHUB_OUTPUT
+          "APP_VERSION=$appVersion" >> $env:GITHUB_ENV
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: Build native Windows service and client
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Never allow stale checked-out or previous-run binaries into the installer.
+          if (Test-Path 'native-service/bin') { Remove-Item 'native-service/bin' -Recurse -Force }
+          if (Test-Path 'native-service/build') { Remove-Item 'native-service/build' -Recurse -Force }
+          cmake -S native-service -B native-service/build -A x64
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
+          cmake --build native-service/build --config Release --clean-first
+          if ($LASTEXITCODE -ne 0) { throw 'Native service/client compilation failed.' }
+          foreach ($name in @('MarshProtectionService.exe','MarshProtectionClient.exe')) {
+            $binary = Join-Path 'native-service/bin' $name
+            if (-not (Test-Path $binary -PathType Leaf)) { throw "Fresh native build did not produce $name." }
+            $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $binary))
+            if ($version.FileVersion -notlike "$env:APP_VERSION*" -or $version.ProductVersion -notlike "$env:APP_VERSION*") {
+              throw "$name has unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
+            }
+            # The finished installer must not depend on a separately installed
+            # MSVC runtime. CMake sets MSVC_RUNTIME_LIBRARY to the static /MT CRT.
+            $dependencies = & dumpbin.exe /dependents $binary 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0) { throw "Could not inspect native dependencies for $name." }
+            if ($dependencies -match '(?i)(VCRUNTIME140|MSVCP140|VCRUNTIME140_1)\.dll') {
+              throw "$name still depends on a separately installed Visual C++ runtime."
+            }
+          }
+
+      - name: Run regression tests
+        run: npm test
+
+      - name: Run source and security checks
+        run: npm run check
+
+      - name: Build Windows installer
+        run: npm run dist
+
+      - name: Validate native service installer and packaged resources
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tokens = $null
+          $parseErrors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'native-service/install-service.ps1'), [ref]$tokens, [ref]$parseErrors) | Out-Null
+          if ($parseErrors.Count -gt 0) { $parseErrors | Format-List | Out-String | Write-Error }
+          $nativeResources = 'dist/win-unpacked/resources/native-service'
+          foreach ($name in @('MarshProtectionService.exe','MarshProtectionClient.exe')) {
+            $built = Join-Path 'native-service/bin' $name
+            $packaged = Join-Path $nativeResources $name
+            if (-not (Test-Path $packaged -PathType Leaf)) { throw "The Windows installer payload is missing native service resource: $name" }
+            $builtHash = (Get-FileHash -Algorithm SHA256 $built).Hash
+            $packagedHash = (Get-FileHash -Algorithm SHA256 $packaged).Hash
+            if ($builtHash -ne $packagedHash) { throw "$name in the installer does not match the freshly compiled binary." }
+            $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $packaged))
+            if ($version.FileVersion -notlike "$env:APP_VERSION*" -or $version.ProductVersion -notlike "$env:APP_VERSION*") {
+              throw "Packaged $name has stale or unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
+            }
+          }
+          foreach ($required in @('install-service.ps1','install-service.bat','remove-service.ps1')) {
+            if (-not (Test-Path (Join-Path $nativeResources $required))) { throw "The Windows installer payload is missing native service resource: $required" }
+          }
+          $nsis = Get-Content 'build/installer.nsh' -Raw
+          if (-not $nsis.Contains('!macro customInstall') -or -not $nsis.Contains('install-service.ps1') -or -not $nsis.Contains('ExecWait')) {
+            throw 'NSIS customInstall does not invoke the automatic native service installer.'
+          }
+
+      - name: Package and verify browser extension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = Get-Content 'browser-extension/manifest.json' -Raw | ConvertFrom-Json
+          if ($manifest.version -ne $env:APP_VERSION) { throw "Browser extension version is $($manifest.version), expected $env:APP_VERSION." }
+          $archive = Join-Path (Resolve-Path 'dist') "MarshAntiVirus-Web-Protection-$env:APP_VERSION.zip"
+          if (Test-Path $archive) { Remove-Item -LiteralPath $archive -Force }
+          Compress-Archive -Path 'browser-extension/*' -DestinationPath $archive -CompressionLevel Optimal
+          $verify = Join-Path $env:RUNNER_TEMP 'marsh-extension-verify'
+          if (Test-Path $verify) { Remove-Item -LiteralPath $verify -Recurse -Force }
+          Expand-Archive -LiteralPath $archive -DestinationPath $verify
+          $verifiedManifest = Get-Content (Join-Path $verify 'manifest.json') -Raw | ConvertFrom-Json
+          if ($verifiedManifest.version -ne $env:APP_VERSION) { throw 'Packaged browser extension manifest verification failed.' }
+          foreach ($required in @('background.js','rules.js','popup.html','popup.js','popup.css','blocked.html','blocked.css','blocked.js','trusted-definition-key.pem','icons/marsh-16.png','icons/marsh-48.png','icons/marsh-128.png')) {
+            if (-not (Test-Path (Join-Path $verify $required))) { throw "Browser extension package is missing $required." }
+          }
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarshAntiVirus-Setup-${{ steps.version.outputs.version }}-windows-x64
+          path: marsh/dist/MarshAntiVirus-Setup-${{ steps.version.outputs.version }}.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload browser extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MarshAntiVirus-Web-Protection-${{ steps.version.outputs.version }}
+          path: marsh/dist/MarshAntiVirus-Web-Protection-${{ steps.version.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 14
