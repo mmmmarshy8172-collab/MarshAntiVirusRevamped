@@ -6,9 +6,9 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function createMarshRules() {
   const HASH = /^[a-f0-9]{64}$/i;
   const THUMB = /^[a-f0-9]{40,128}$/i;
-  // Chrome excludes main_frame requests when resourceTypes is omitted.
-  // Explicitly include every supported request type so listed domains are
-  // blocked for top-level navigation as well as embedded and other requests.
+  // Explicitly include main_frame so signed domains are blocked on direct
+  // navigation as well as embedded and other network requests.
+  // Use the DNR block action: unlike redirect, it does not require host access.
   const BLOCKED_RESOURCE_TYPES = Object.freeze([
     'main_frame', 'sub_frame', 'stylesheet', 'script', 'image', 'font',
     'object', 'xmlhttprequest', 'ping', 'csp_report', 'media', 'websocket', 'other'
@@ -49,10 +49,10 @@
     return normalized.map((domain, index) => ({
       id: index + 1,
       priority: 1,
-      // Redirect top-level visits to the packaged Marsh warning page.
-      // The same redirect action safely prevents embedded requests from loading
-      // the blocked resource; browsers display the page for main-frame requests.
-      action: { type: 'redirect', redirect: { extensionPath: '/blocked.html' } },
+      // DNR block rules work with the declarativeNetRequest permission alone.
+      // Redirect rules require host access for each requested host, which this
+      // extension intentionally does not request for every website.
+      action: { type: 'block' },
       condition: { requestDomains: [domain], resourceTypes: [...BLOCKED_RESOURCE_TYPES] }
     }));
   }
