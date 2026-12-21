@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(MarshProtectionService VERSION 0.5.8 LANGUAGES CXX RC)
+project(MarshProtectionService VERSION 0.5.9 LANGUAGES CXX RC)
 
 if(NOT WIN32)
   message(FATAL_ERROR "Marsh native components are Windows-only.")
