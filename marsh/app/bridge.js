@@ -243,7 +243,7 @@ async function refreshNativeService() {
       summary.textContent = `Marsh Protection Service ${status.version || ''} is running. Native Authenticode verification is available. The scanner and real-time monitoring still run in the desktop process in this release.`;
     } else {
       badge.textContent = 'Not connected'; badge.className = 'pill wr';
-      summary.textContent = 'The native service is not installed or is not responding. Existing desktop scanning remains available; Authenticode uses its PowerShell fallback. Install the service from the native-service folder beside the installed app, then refresh.';
+      summary.textContent = 'The native service is not installed or is not responding. The 0.5.7 installer attempts to install it automatically. Existing desktop scanning remains available; Authenticode uses its PowerShell fallback. If setup reported a service error, run install-service.bat as administrator from the installed resources/native-service folder, then refresh.';
     }
   } catch (error) {
     badge.textContent = 'Unavailable'; badge.className = 'pill bd';
