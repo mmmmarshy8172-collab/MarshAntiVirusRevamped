@@ -48,13 +48,20 @@ async function junk(dirs, { clean = false, minAge = 2 * 36e5 } = {}) {
 }
 
 /* ---- shredder (3 passes: random, random, zeros) ---- */
+// Windows Node builds do not consistently expose matching inode values from
+// lstat() and FileHandle.stat(). Use the volume + creation time there, while
+// retaining the stronger device/inode identity check on POSIX.
+function sameFileIdentity(a, b) {
+  if (a.dev !== b.dev) return false;
+  return WIN ? a.birthtimeMs === b.birthtimeMs : a.ino === b.ino;
+}
 async function shred(file, passes = 3) {
   const st = await fsp.lstat(file);
   if (!st.isFile() || st.isSymbolicLink()) throw new Error('Choose a regular file, not a link or directory.');
   const fd = await fsp.open(file, 'r+');
   try {
     const opened = await fd.stat();
-    if (opened.dev !== st.dev || opened.ino !== st.ino) throw new Error('The selected file changed before it could be shredded.');
+    if (!sameFileIdentity(opened, st) || opened.size !== st.size || opened.mtimeMs !== st.mtimeMs) throw new Error('The selected file changed before it could be shredded.');
     const CH = 1 << 20, buf = Buffer.alloc(CH);
     for (let p = 0; p < passes; p++) {
       for (let o = 0; o < st.size; o += CH) {
@@ -67,7 +74,7 @@ async function shred(file, passes = 3) {
     await fd.truncate(0);
   } finally { await fd.close(); }
   const finalStat = await fsp.lstat(file);
-  if (finalStat.isSymbolicLink() || finalStat.dev !== st.dev || finalStat.ino !== st.ino) throw new Error('The selected file changed before deletion; it was left in place.');
+  if (finalStat.isSymbolicLink() || !sameFileIdentity(finalStat, st)) throw new Error('The selected file changed before deletion; it was left in place.');
   const tmp = path.join(path.dirname(file), crypto.randomBytes(8).toString('hex'));
   await fsp.rename(file, tmp);
   await fsp.unlink(tmp);
