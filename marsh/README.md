@@ -1,4 +1,4 @@
-# MarshAntiVirus 0.5.7 — Automatic Native Service Installation
+# MarshAntiVirus 0.5.8 — Automatic Native Service Installation
 
 MarshAntiVirus is a supplemental Windows security application with a Liquid Glass desktop interface, a Node-based scanner, signed threat definitions, encrypted quarantine, and a first native Windows service foundation.
 
@@ -8,19 +8,26 @@ MarshAntiVirus is a supplemental Windows security application with a Liquid Glas
 
 See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) and [`cloudflare-update-hub/README.md`](cloudflare-update-hub/README.md) for the GitHub Releases-backed Cloudflare Worker. It proxies the existing signed-definition feed and can stream approved assets from the latest published GitHub Release in the private repository. No R2 bucket is required.
 
-**Important: MarshAntiVirus does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.7, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
+**Update behavior:** MarshAntiVirus checks the latest release metadata at startup and periodically, then displays a notification when a newer version is available. It does not silently download or install updates. The user must open the release notes, download the approved installer, and run it manually. The machine-wide installer targets Program Files and is designed to preserve the native service during an application update.
 
 The Windows CI workflow currently builds and uploads a temporary Actions artifact; it does not publish a GitHub Release automatically. A release must be published separately with reviewed assets attached. This source/build package is not itself a compiled Windows installer.
 
-The browser extension blocks domains in valid signed definitions. It does not yet perform full webpage phishing-content analysis. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
+The browser extension blocks domains in valid signed definitions and can request an optional Groq-powered hostname-only explanation on the Marsh-branded block page. This AI result is advisory: it does not inspect webpage contents and cannot override signed threat-list blocking. The hostname may be sent to Groq through the Cloudflare Worker. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
 
-## What's new in 0.5.7 and carried-forward features
+## What's new in 0.5.8
 
-- The elevated per-machine NSIS setup now automatically invokes `native-service/install-service.ps1` after extracting the service binaries under protected Program Files resources. It registers the service as `NT AUTHORITY\\LocalService`, applies restrictive ACLs, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running at version 0.5.7.
+- Added an optional Groq-powered hostname assessment to the Marsh liquid-glass blocked page. The Cloudflare Worker keeps `GROQ_API_KEY` server-side; only the hostname is sent for analysis, not page contents, paths, query strings, or credentials. Results are cautious, advisory explanations and never change a signed block decision. AI assessment requires the Worker secret and rate-limit binding to be configured.
+- Added the Marsh-Secured branded blocked-site experience with a website-blocked explanation and optional AI insight panel.
+- Added desktop release notifications: the app checks GitHub-release metadata through the Cloudflare Worker and notifies when a newer version is available. Downloads and installation remain manual.
+- Bumped the desktop app, browser extension, native service/client metadata, installer checks, and CI artifact names to 0.5.8.
+
+## Carried-forward features
+
+- The elevated per-machine NSIS setup now automatically invokes `native-service/install-service.ps1` after extracting the service binaries under protected Program Files resources. It registers the service as `NT AUTHORITY\\LocalService`, applies restrictive ACLs, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running at version 0.5.8.
 - If service installation or its authenticated health check fails, setup displays a warning and completes the desktop installation with the existing PowerShell Authenticode fallback available. The app UI reports the native service as disconnected rather than pretending it is active. The service is removed during a true app uninstall and preserved/reinstalled during an app update.
-- Updated the desktop app, browser extension, native service/client file metadata, and separate installer/extension artifact names to version 0.5.7.
+- Updated the desktop app, browser extension, native service/client file metadata, and separate installer/extension artifact names to version 0.5.8.
 
-- Updated Marsh Web Protection to extension version 0.5.7 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.7.zip` artifact. This ZIP is separate from the desktop installer.
+- Updated Marsh Web Protection to extension version 0.5.8 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.8.zip` artifact. This ZIP is separate from the desktop installer.
 
 - Fixed Electron 45+ `safeStorage.decryptStringAsync()` handling: the asynchronous API returns an object containing `result` and `shouldReEncrypt`, not a plain string.
 - Added a shared safeStorage adapter for API credentials and quarantine keys, including validation of decrypted 32-byte quarantine keys and persistence of rotated ciphertext.
@@ -76,20 +83,20 @@ Host the resulting bundle over HTTPS and configure its URL under Tools → Signe
 
 ## Install Marsh Web Protection in Chrome or Edge
 
-The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.7.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.7. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
+The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.8.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.8. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
 
 ## Build the Windows installer
 
 1. Generate and pin your own definition key as described above.
 2. Double-click `build.bat` from the `marsh` folder.
 3. The script compiles `MarshProtectionService.exe` and `MarshProtectionClient.exe`, installs dependencies, writes `package-lock.json` if missing, runs `npm audit --audit-level=moderate`, runs `npm test`, runs `npm run check`, and packages the x64 NSIS installer.
-4. The expected output is `dist\MarshAntiVirus-Setup-0.5.7.exe`.
+4. The expected output is `dist\MarshAntiVirus-Setup-0.5.8.exe`.
 
 The first dependency install needs internet access. Keep the generated `package-lock.json` with your release source and use `npm ci` for later reproducible builds. A high/critical audit finding or registry failure stops the release build; do not bypass it for public distribution.
 
 ## Native service installation during setup
 
-The 0.5.7 machine-wide NSIS installer requests administrator elevation and automatically runs the protected `resources\\native-service\\install-service.ps1` script after extracting the service binaries. It validates that the script and binaries are under the fixed Program Files resources directory, applies restrictive ACLs, registers or refreshes `MarshProtectionService` as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running with version 0.5.7.
+The 0.5.8 machine-wide NSIS installer requests administrator elevation and automatically runs the protected `resources\\native-service\\install-service.ps1` script after extracting the service binaries. It validates that the script and binaries are under the fixed Program Files resources directory, applies restrictive ACLs, registers or refreshes `MarshProtectionService` as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running with version 0.5.8.
 
 If the service cannot start or fails its authenticated health check, setup displays a warning and completes the desktop installation. The existing scanner remains available and Authenticode uses its PowerShell fallback; the dashboard must continue to show the native service as disconnected. Check Windows Service Control Manager events before retrying the manual repair script:
 

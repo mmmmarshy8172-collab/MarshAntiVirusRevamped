@@ -69,7 +69,7 @@ jobs:
             $binary = Join-Path 'native-service/bin' $name
             if (-not (Test-Path $binary -PathType Leaf)) { throw "Fresh native build did not produce $name." }
             $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $binary))
-            if ($version.FileVersion -notlike '0.5.7*' -or $version.ProductVersion -notlike '0.5.7*') {
+            if ($version.FileVersion -notlike '0.5.8*' -or $version.ProductVersion -notlike '0.5.8*') {
               throw "$name has unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
             }
             # The finished installer must not depend on a separately installed
@@ -107,7 +107,7 @@ jobs:
             $packagedHash = (Get-FileHash -Algorithm SHA256 $packaged).Hash
             if ($builtHash -ne $packagedHash) { throw "$name in the installer does not match the freshly compiled binary." }
             $version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $packaged))
-            if ($version.FileVersion -notlike '0.5.7*' -or $version.ProductVersion -notlike '0.5.7*') {
+            if ($version.FileVersion -notlike '0.5.8*' -or $version.ProductVersion -notlike '0.5.8*') {
               throw "Packaged $name has stale or unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
             }
           }
@@ -124,15 +124,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $manifest = Get-Content 'browser-extension/manifest.json' -Raw | ConvertFrom-Json
-          if ($manifest.version -ne '0.5.7') { throw "Browser extension version is $($manifest.version), expected 0.5.7." }
-          $archive = Join-Path (Resolve-Path 'dist') 'MarshAntiVirus-Web-Protection-0.5.7.zip'
+          if ($manifest.version -ne '0.5.8') { throw "Browser extension version is $($manifest.version), expected 0.5.8." }
+          $archive = Join-Path (Resolve-Path 'dist') 'MarshAntiVirus-Web-Protection-0.5.8.zip'
           if (Test-Path $archive) { Remove-Item -LiteralPath $archive -Force }
           Compress-Archive -Path 'browser-extension/*' -DestinationPath $archive -CompressionLevel Optimal
           $verify = Join-Path $env:RUNNER_TEMP 'marsh-extension-verify'
           if (Test-Path $verify) { Remove-Item -LiteralPath $verify -Recurse -Force }
           Expand-Archive -LiteralPath $archive -DestinationPath $verify
           $verifiedManifest = Get-Content (Join-Path $verify 'manifest.json') -Raw | ConvertFrom-Json
-          if ($verifiedManifest.version -ne '0.5.7') { throw 'Packaged browser extension manifest verification failed.' }
+          if ($verifiedManifest.version -ne '0.5.8') { throw 'Packaged browser extension manifest verification failed.' }
           foreach ($required in @('background.js','rules.js','popup.html','popup.js','popup.css','blocked.html','blocked.css','blocked.js','trusted-definition-key.pem','icons/marsh-16.png','icons/marsh-48.png','icons/marsh-128.png')) {
             if (-not (Test-Path (Join-Path $verify $required))) { throw "Browser extension package is missing $required." }
           }
@@ -140,15 +140,15 @@ jobs:
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MarshAntiVirus-Setup-0.5.7-windows-x64
-          path: marsh/dist/MarshAntiVirus-Setup-0.5.7.exe
+          name: MarshAntiVirus-Setup-0.5.8-windows-x64
+          path: marsh/dist/MarshAntiVirus-Setup-0.5.8.exe
           if-no-files-found: error
           retention-days: 14
 
       - name: Upload browser extension artifact
         uses: actions/upload-artifact@v4
         with:
-          name: MarshAntiVirus-Web-Protection-0.5.7
-          path: marsh/dist/MarshAntiVirus-Web-Protection-0.5.7.zip
+          name: MarshAntiVirus-Web-Protection-0.5.8
+          path: marsh/dist/MarshAntiVirus-Web-Protection-0.5.8.zip
           if-no-files-found: error
           retention-days: 14

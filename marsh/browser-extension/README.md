@@ -1,10 +1,10 @@
-# Marsh Web Protection 0.5.7
+# Marsh Web Protection 0.5.8
 
-Marsh Web Protection is the Chrome/Edge Manifest V3 browser extension bundled with MarshAntiVirus 0.5.7. It installs blocking rules only from a definition bundle whose Ed25519 signature verifies against the public key pinned in `trusted-definition-key.pem`.
+Marsh Web Protection is the Chrome/Edge Manifest V3 browser extension bundled with MarshAntiVirus 0.5.8. It installs blocking rules only from a definition bundle whose Ed25519 signature verifies against the public key pinned in `trusted-definition-key.pem`.
 
 ## Install (developer/unpacked)
 
-1. Download the `MarshAntiVirus-Web-Protection-0.5.7.zip` artifact from the successful **MarshAntiVirus Windows CI** GitHub Actions run, then extract it.
+1. Download the `MarshAntiVirus-Web-Protection-0.5.8.zip` artifact from the successful **MarshAntiVirus Windows CI** GitHub Actions run, then extract it.
 2. In Chrome, open `chrome://extensions`; in Edge, open `edge://extensions`.
 3. Enable **Developer mode** and choose **Load unpacked**.
 4. Select the extracted folder containing `manifest.json`.
@@ -12,7 +12,7 @@ Marsh Web Protection is the Chrome/Edge Manifest V3 browser extension bundled wi
 
 ## Behavior and limits
 
-- Manifest version: **0.5.7** (kept in sync with the desktop `package.json` version by regression tests).
+- Manifest version: **0.5.8** (kept in sync with the desktop `package.json` version by regression tests).
 - Signed definitions refresh at installation, browser startup, and every **30 minutes**. A manual refresh is available in the popup.
 - Only HTTPS feed URLs are accepted. The extension requests optional host permission from the popup after a user gesture.
 - Ed25519 signature verification, pinned key ID validation, validity-window checks, sequence anti-rollback, and same-sequence content consistency checks are enforced before changing rules.

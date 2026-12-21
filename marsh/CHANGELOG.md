@@ -1,3 +1,10 @@
+## 0.5.8 — Groq hostname insights and desktop update notifications
+
+- Added optional Groq-powered hostname-only explanations to the Marsh-branded browser block page through the Cloudflare Worker. The API key remains a server-side Worker secret; webpage content is not sent. AI output is advisory and never overrides signed threat-list decisions.
+- Added the Marsh-Secured liquid-glass blocked-page experience and an optional AI insight panel.
+- Added desktop release checks and notifications for newer published versions. Updates are not silently downloaded or installed; users review and install them manually.
+- Aligned desktop package, lockfile, browser extension, native C++ service/client version metadata, service installer validation, regression tests, and Windows CI artifacts at 0.5.8.
+
 # Changelog
 
 ## 0.5.7 — Automatic native service installation and release alignment

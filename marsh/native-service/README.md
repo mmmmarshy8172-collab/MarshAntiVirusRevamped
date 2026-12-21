@@ -1,4 +1,4 @@
-# Marsh native protection service (0.5.7)
+# Marsh native protection service (0.5.8)
 
 This directory contains two native Windows executables:
 
