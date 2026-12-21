@@ -13,7 +13,8 @@
     "audit": "npm audit --audit-level=moderate",
     "dist": "electron-builder --win nsis --x64 --publish never",
     "keys:generate": "node tools/generate-definition-keys.js",
-    "definitions:sign": "node tools/sign-definitions.js"
+    "definitions:sign": "node tools/sign-definitions.js",
+    "postinstall": "node tools/patch-plist-esm.cjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -106,6 +107,7 @@
     "electron-winstaller": "5.4.4",
     "@electron/rebuild": {
       "node-gyp": "^13.2.0"
-    }
+    },
+    "plist": "5.2.2"
   }
 }
