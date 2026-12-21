@@ -154,7 +154,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     DriverAudit.windowsDriverPath('relative\\driver.sys') === '',
     'Driver inspection rejects UNC and relative paths instead of following them');
   const genuineDriverAssessment = DriverAudit.assess(driverInventory.items[0], {
-    sha256: 'a'.repeat(64),
+    sha256: 'a'.repeat(64), hashSkipped: false, size: 16384, pe: { valid: true },
     score: 0,
     reasons: [],
     signatureMatch: false,
@@ -165,14 +165,14 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     genuineDriverAssessment.stopped === false,
     'A validly signed genuine-driver fixture is inspected and never blocked or quarantined');
   const unsignedDriverAssessment = DriverAudit.assess(driverInventory.items[0], {
-    sha256: 'b'.repeat(64), score: 0, reasons: [], signatureMatch: false,
+    sha256: 'b'.repeat(64), hashSkipped: false, size: 16384, pe: { valid: true }, score: 0, reasons: [], signatureMatch: false,
     authenticode: { status: 'NotSigned', subject: '' }
   });
   ok(unsignedDriverAssessment.classification === 'signature-review' &&
     unsignedDriverAssessment.blocked === false && unsignedDriverAssessment.quarantined === false,
     'An unsigned driver is marked for review but is not treated as malware or blocked');
   const signedHeuristicAssessment = DriverAudit.assess(driverInventory.items[0], {
-    sha256: 'c'.repeat(64), score: 45, reasons: ['Synthetic benign PE heuristic fixture'],
+    sha256: 'c'.repeat(64), hashSkipped: false, size: 16384, pe: { valid: true }, score: 45, reasons: ['Synthetic benign PE heuristic fixture'],
     signatureMatch: false,
     authenticode: { status: 'Valid', subject: 'CN=Example Hardware Ltd.' }
   });
@@ -180,7 +180,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     signedHeuristicAssessment.blocked === false && signedHeuristicAssessment.quarantined === false,
     'A signed driver is still inspected for content indicators without automatic enforcement');
   const exactDriverMatch = DriverAudit.assess(driverInventory.items[0], {
-    sha256: 'd'.repeat(64), score: 100, reasons: ['Exact synthetic test hash'],
+    sha256: 'd'.repeat(64), hashSkipped: false, size: 16384, pe: { valid: true }, score: 100, reasons: ['Exact synthetic test hash'],
     signatureMatch: true,
     authenticode: { status: 'Valid', subject: 'CN=Example Hardware Ltd.' }
   });
@@ -188,6 +188,22 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     exactDriverMatch.blocked === false && exactDriverMatch.quarantined === false &&
     exactDriverMatch.stopped === false,
     'An exact driver hash match raises an urgent alert without changing the installed driver');
+  const incompleteDriverAssessment = DriverAudit.assess(driverInventory.items[0], {
+    sha256: null, hashSkipped: true, score: 0, reasons: [],
+    authenticode: { status: 'Valid', subject: 'CN=Example Hardware Ltd.' },
+    pe: { valid: true }
+  });
+  ok(incompleteDriverAssessment.classification === 'incomplete-inspection' &&
+    incompleteDriverAssessment.hashComplete === false && incompleteDriverAssessment.blocked === false,
+    'Drivers exceeding local hash limits are explicitly marked incomplete, never clean or blocked');
+  const lowConfidenceDriver = DriverAudit.assess(driverInventory.items[0], {
+    sha256: 'e'.repeat(64), hashSkipped: false, score: 20,
+    reasons: ['Single low-confidence metadata indicator'],
+    authenticode: { status: 'Valid' }, pe: { valid: true }
+  });
+  ok(lowConfidenceDriver.classification === 'low-confidence-indicators' &&
+    lowConfidenceDriver.blocked === false && lowConfidenceDriver.quarantined === false,
+    'Low-confidence driver indicators remain informational and do not affect device drivers');
   const driverSummary = DriverAudit.summarize([
     genuineDriverAssessment, unsignedDriverAssessment, signedHeuristicAssessment, exactDriverMatch
   ], 4, false);
