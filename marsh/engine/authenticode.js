@@ -41,30 +41,38 @@ async function verify(file, options = {}) {
   let st;
   try { st = await require('fs').promises.stat(file); }
   catch { return { status: 'Unavailable', trusted: false }; }
-  const cacheKey = `${path.resolve(file).toLowerCase()}|${st.size}|${st.mtimeMs}`;
+  const cacheKey = `${path.resolve(file).toLowerCase()}|${st.size}|${st.mtimeMs}|${options.catalogAware ? 'catalog' : 'generic'}`;
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.at < CACHE_MS) {
     const value = cached.value;
     return { ...value, trusted: value.status === 'Valid' && !!options.isTrustedPublisher?.(value.thumbprint) };
   }
   let value;
-  try {
-    const native = await NativeService.verifyAuthenticode(file);
-    if (native && native.available) {
-      value = {
-        status: native.status,
-        statusMessage: native.status === 'Valid' ? 'WinVerifyTrust accepted the file under the cached-chain revocation policy.' : 'WinVerifyTrust did not establish trust.',
-        thumbprint: native.thumbprint || '',
-        subject: native.subject || '',
-        verificationMethod: 'Native WinVerifyTrust service',
-        trustStatus: native.trustStatus,
-        revocationPolicy: native.revocationPolicy
-      };
-    }
-  } catch { /* use explicit PowerShell fallback below */ }
-  if (!value) {
+  // Windows driver packages are commonly catalog-signed rather than embedded-
+  // signed. Get-AuthenticodeSignature checks the Windows catalog signature when
+  // both catalog and embedded signatures are present, so use it for .sys audits.
+  if (options.catalogAware) {
     value = await runPowerShell(file);
-    value.verificationMethod = 'PowerShell Get-AuthenticodeSignature fallback';
+    value.verificationMethod = 'PowerShell Get-AuthenticodeSignature (catalog-aware)';
+  } else {
+    try {
+      const native = await NativeService.verifyAuthenticode(file);
+      if (native && native.available) {
+        value = {
+          status: native.status,
+          statusMessage: native.status === 'Valid' ? 'WinVerifyTrust accepted the file under the cached-chain revocation policy.' : 'WinVerifyTrust did not establish trust.',
+          thumbprint: native.thumbprint || '',
+          subject: native.subject || '',
+          verificationMethod: 'Native WinVerifyTrust service',
+          trustStatus: native.trustStatus,
+          revocationPolicy: native.revocationPolicy
+        };
+      }
+    } catch { /* use explicit PowerShell fallback below */ }
+    if (!value) {
+      value = await runPowerShell(file);
+      value.verificationMethod = 'PowerShell Get-AuthenticodeSignature fallback';
+    }
   }
   cache.set(cacheKey, { at: Date.now(), value });
   if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value);
