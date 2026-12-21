@@ -372,7 +372,9 @@ async function refreshDriverAudit() {
       `${Number(counts.structureReviews || 0)} structure reviews; ` +
       `${Number(counts.lowConfidenceIndicators || 0)} low-confidence indicators; ` +
       `${Number(counts.noKnownIndicators || 0)} with no known indicators. ` +
-      (report.truncated ? 'The inventory limit was reached; not every registered driver was included. ' : '') +
+      (report.truncated ? 'The inventory limit was reached; not every driver image was included. ' : '') +
+      (report.pnpAssociationAvailable ? 'Plug-and-Play package binaries were cross-referenced through Windows file associations. ' :
+        'Windows could not provide Plug-and-Play file associations; this inventory may omit package-only driver images. ') +
       'This was a read-only assessment; Marsh made no driver changes.';
     const items = Array.isArray(report.items) ? report.items : [];
     if (!items.length) {
@@ -382,8 +384,13 @@ async function refreshDriverAudit() {
       const details = [
         driver.name,
         driver.path,
-        driver.provider ? 'Provider: ' + driver.provider : '',
-        driver.signer ? 'PnP signer: ' + driver.signer : '',
+        'State: ' + (driver.state || 'Unknown') + ' · Start mode: ' + (driver.startMode || 'Unknown') +
+          (driver.serviceType ? ' · Type: ' + driver.serviceType : ''),
+        driver.providers?.length ? 'Provider(s): ' + driver.providers.join(', ') : '',
+        driver.signers?.length ? 'PnP signer(s): ' + driver.signers.join(', ') : '',
+        driver.metadataAmbiguous ? 'Windows package metadata differs across associated device records; provider/signer identity is not treated as a trust decision.' : '',
+        driver.pnpReportedSigned === true ? 'PnP reports a signed driver package' :
+          driver.pnpReportedSigned === false ? 'PnP reports an unsigned driver package' : '',
         driver.version ? 'Version: ' + driver.version : '',
         driver.infName ? 'Package: ' + driver.infName : '',
         'Windows signature status: ' + (driver.signatureStatus || 'Unavailable'),
