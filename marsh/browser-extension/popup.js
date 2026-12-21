@@ -9,14 +9,16 @@ function render(status) {
   $('updated').textContent = status.updatedAt ? new Date(status.updatedAt).toLocaleString() : 'Not yet updated';
   const count = Number(status.rules || 0);
   const navigationCount = Number(status.navigationRules || 0);
-  $('state').textContent = status.ok
+  $('state').textContent = status.siteAccess === false
+    ? 'Website access is restricted. Allow Marsh Web Protection on all HTTP and HTTPS sites to enable blocking and the Marsh warning page.'
+    : status.ok
     ? (count > 0 && navigationCount > 0
-      ? `Signed domain blocking is active (${count.toLocaleString()} rules; ${navigationCount.toLocaleString()} cover top-level navigation).`
+      ? `Signed browser blocking is active (${count.toLocaleString()} rules; ${navigationCount.toLocaleString()} cover top-level navigation).`
       : count > 0
         ? 'Warning: blocking rules are loaded, but none cover top-level navigation.'
         : 'Definitions verified, but the bundle contains no blocked domains.')
     : `Protection update issue: ${status.error || 'No verified rules are loaded.'}`;
-  $('state').style.color = status.ok && count > 0 && navigationCount > 0 ? '#84e6b8' : '#ffd36e';
+  $('state').style.color = status.siteAccess !== false && status.ok && count > 0 && navigationCount > 0 ? '#84e6b8' : '#ffd36e';
   $('url').value = status.bundleUrl || DEFAULT_SIGNED_FEED_URL;
 }
 chrome.runtime.sendMessage({ type: 'status' }).then(render).catch(error => render({ ok: false, error: error.message }));
