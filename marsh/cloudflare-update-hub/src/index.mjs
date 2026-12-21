@@ -158,7 +158,16 @@ async function proxyDefinitions(env) {
     if (upstream.status >= 300 && upstream.status < 400) {
       return response('Definition origin returned an unexpected redirect; refusing to follow it.', 502, { 'Cache-Control': 'no-store' });
     }
-    if (!upstream.ok) return response(`Definition origin returned HTTP ${upstream.status}`, 502, { 'Cache-Control': 'no-store' });
+    if (!upstream.ok) {
+      const upstreamBody = (await upstream.text()).slice(0, 240).replace(/[\r\n\t]+/g, ' ').trim();
+      const ray = upstream.headers.get('cf-ray') || 'unavailable';
+      console.error('Definition origin response:', upstream.status, parsed.href, ray, upstreamBody);
+      return response(
+        `Definition origin returned HTTP ${upstream.status}; cf-ray=${ray}; body=${upstreamBody || '(empty)'}`,
+        502,
+        { 'Cache-Control': 'no-store' }
+      );
+    }
     const upstreamType = upstream.headers.get('content-type') || '';
     if (!/^application\/json(?:\s*;|$)/i.test(upstreamType)) {
       return response('Definition origin did not return application/json', 502, { 'Cache-Control': 'no-store' });
