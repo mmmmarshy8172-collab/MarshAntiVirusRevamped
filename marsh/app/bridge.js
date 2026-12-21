@@ -326,15 +326,23 @@ async function refreshPlatformSecurity() {
       ['Marsh ELAM', postureLabel(report.marsh?.elam)],
       ['Marsh PPL registration', postureLabel(report.marsh?.ppl)]
     ];
-    const defenderLayersActive = report.defender?.realtime === 'enabled' && report.defender?.behaviorMonitoring === 'enabled' && report.controlledFolderAccess === 'enabled';
+    const defenderCoreActive = report.defender?.realtime === 'enabled' &&
+      report.defender?.behaviorMonitoring === 'enabled' && report.controlledFolderAccess === 'enabled';
+    const defenderNetworkActive = report.defender?.networkProtection === 'enabled';
+    const defenderLayersActive = defenderCoreActive && defenderNetworkActive;
     const enableButton = $('#enableDefenderProtection');
     if (enableButton) {
       enableButton.disabled = defenderLayersActive;
-      enableButton.textContent = defenderLayersActive ? 'Defender real-time + ransomware protection enabled' : 'Enable Defender real-time + ransomware protection';
+      enableButton.textContent = defenderLayersActive ? 'Defender file, ransomware + web protection enabled' :
+        defenderCoreActive ? 'Enable Defender web/phishing protection' : 'Enable Defender file, ransomware + web protection';
     }
     for (const [name, value] of rows) list.append(itemRow('cpu', name, value));
     badge.textContent = 'Read-only assessment'; badge.className = 'pill wr';
-    summary.textContent = defenderLayersActive ? 'Windows confirms Defender real-time scanning, behavior monitoring and Controlled Folder Access are enabled. These Windows-owned controls provide the system-wide file and ransomware layer; Marsh’s own file watchers remain supplemental and Marsh does not yet have its own kernel minifilter.' : 'Windows security settings were collected. Enable the Defender real-time and Controlled Folder Access layers above for system-wide file and ransomware protection. Marsh’s own watchers remain supplemental; this does not certify the computer clean.';
+    summary.textContent = defenderLayersActive
+      ? 'Windows confirms Defender real-time scanning, behavior monitoring, Controlled Folder Access and Network Protection block mode. These Windows-owned controls provide system-wide file, ransomware and malicious-site protection; Marsh’s own file watchers remain supplemental and Marsh does not yet have its own kernel minifilter.'
+      : defenderCoreActive
+        ? 'Windows confirms Defender real-time scanning, behavior monitoring and Controlled Folder Access. Network Protection is not confirmed in block mode, so phishing/malicious-site coverage remains incomplete. Use the button to request it; Marsh page indicators remain supplemental.'
+        : 'Windows security settings were collected. Use the button to request Defender real-time scanning, behavior monitoring, Controlled Folder Access and Network Protection block mode. Windows may reject changes because of Tamper Protection, another antivirus provider or policy; Marsh reports the actual state.';
   } catch (error) {
     badge.textContent = 'Unavailable'; badge.className = 'pill bd';
     summary.textContent = 'Windows security posture could not be assessed: ' + (error.message || String(error));
@@ -343,12 +351,12 @@ async function refreshPlatformSecurity() {
 }
 $('#enableDefenderProtection')?.addEventListener('click', async () => {
   const button = $('#enableDefenderProtection');
-  const approved = await call('dlg:confirm', 'Enable Microsoft Defender protections?', 'Marsh will ask Windows to enable real-time file scanning, behavior monitoring, script scanning and Controlled Folder Access. Controlled Folder Access can stop untrusted apps from changing files in protected folders, so some legitimate apps may need to be reviewed and allowed by you in Windows Security. This requires administrator approval. Marsh will not disable Tamper Protection or add applications to an allowlist.');
+  const approved = await call('dlg:confirm', 'Enable Microsoft Defender protections?', 'Marsh will ask Windows to enable real-time file scanning, behavior monitoring, script scanning, Controlled Folder Access and Network Protection block mode. Network Protection helps block connections to known malicious or suspicious domains across supported apps. Controlled Folder Access can stop untrusted apps from changing protected files, so some legitimate apps may need your review in Windows Security. This requires administrator approval. Marsh will not disable Tamper Protection, alter allowlists or enable cloud reporting without your choice.');
   if (!approved) return;
   button.disabled = true;
   try {
     await call('defender:enable-protection');
-    toast('Windows confirmed Defender real-time and ransomware protections are enabled.');
+    toast('Windows accepted the Defender protection request. Refreshing the actual file, ransomware and web protection states.');
   } catch (error) { fail(error); }
   finally { button.disabled = false; await refreshPlatformSecurity(); }
 });

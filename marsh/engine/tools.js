@@ -558,6 +558,12 @@ $beforeCfa = [int]$before.EnableControlledFolderAccess
 # Only enable protection. Existing protected-folder and allowed-app lists are
 # not supplied or overwritten. Tamper Protection and other settings stay on.
 Set-MpPreference -DisableRealtimeMonitoring $false -DisableBehaviorMonitoring $false -DisableScriptScanning $false -RealTimeScanDirection Both -EnableControlledFolderAccess Enabled -ErrorAction Stop
+$networkProtectionError = $null
+try {
+  Set-MpPreference -EnableNetworkProtection Enabled -ErrorAction Stop
+} catch {
+  $networkProtectionError = $_.Exception.Message
+}
 $after = Get-MpPreference -ErrorAction Stop
 $status = Get-MpComputerStatus -ErrorAction Stop
 $enabled = ([bool]$status.RealTimeProtectionEnabled) -and ([bool]$status.BehaviorMonitorEnabled) -and ([int]$after.EnableControlledFolderAccess -eq 1) -and (-not [bool]$after.DisableScriptScanning)
@@ -567,6 +573,8 @@ $result = [pscustomobject]@{
   behaviorMonitoring = [bool]$status.BehaviorMonitorEnabled
   scriptScanning = -not [bool]$after.DisableScriptScanning
   controlledFolderAccess = [int]$after.EnableControlledFolderAccess
+  networkProtection = [int]$after.EnableNetworkProtection
+  networkProtectionError = if ($networkProtectionError) { [string]$networkProtectionError } else { $null }
   previousControlledFolderAccess = $beforeCfa
   tamperProtection = if ($null -ne $status.IsTamperProtected) { [bool]$status.IsTamperProtected } else { $null }
 }
@@ -584,7 +592,10 @@ $result | ConvertTo-Json -Compress
     throw new Error('Windows returned an incomplete protection status. Refresh the Windows security assessment before relying on this setting.');
   }
   return { enabled: true, realTimeProtection: true, behaviorMonitoring: true, scriptScanning: true,
-    controlledFolderAccess: 'enabled', previousControlledFolderAccess: Number(payload.previousControlledFolderAccess),
+    controlledFolderAccess: 'enabled',
+    networkProtection: Number(payload.networkProtection) === 1 ? 'enabled' : Number(payload.networkProtection) === 2 ? 'audit' : 'disabled-or-unavailable',
+    networkProtectionError: String(payload.networkProtectionError || '').slice(0, 300),
+    previousControlledFolderAccess: Number(payload.previousControlledFolderAccess),
     tamperProtection: payload.tamperProtection === true };
 }
 
