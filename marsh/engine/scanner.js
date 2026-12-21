@@ -224,7 +224,7 @@ async function inspect(file, opt = {}) {
   // disk read instead of reopening the file multiple times.
   const body = await readPrefix(file, MAX_CONTENT_BYTES);
   const text = body.toString('latin1');
-  const likelyPE = isExecutable || (body[0] === 0x4d && body[1] === 0x5a);
+  const likelyPE = isExecutable || (opt.deepAudit && ext === '.sys') || (body[0] === 0x4d && body[1] === 0x5a);
 
   if (/\u202e/.test(name)) add(50, 'Filename uses a right-to-left override character');
   if (/\.(?:pdf|docx?|xlsx?|jpe?g|png|txt|mp[34]|rtf)\s*\.(?:exe|scr|com|bat|cmd|js|vbs|ps1|pif)$/i.test(name)) {
