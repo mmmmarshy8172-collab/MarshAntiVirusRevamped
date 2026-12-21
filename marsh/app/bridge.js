@@ -130,11 +130,12 @@ M.on('event', e => { refresh(); window.drawQ(); toast(e.title); });
 /* ---- shields ---- */
 const SID = ['realtime', 'web', 'ransom', 'usb', 'heur'];
 window.health = function () {
-  const live = shields.filter(s => !s.na), off = live.filter(s => !s[3]).length, ok = !off;
-  $('#heroTitle').textContent = ok ? 'Your Device is Marsh-Secured' : 'Protection needs attention';
-  $('#heroSub').textContent = ok ? 'Available monitoring switches are on. This is supplemental protection, not a Defender replacement.' : off + ' available protection switch' + (off > 1 ? 'es are' : ' is') + ' off. Review Protection settings.';
-  $('#ringIc').innerHTML = '<img class="hero-emblem" src="../assets/shield-mark.png" alt="Marsh shield">'; $('#ringIc').style.color = ok ? 'var(--mint)' : 'var(--warn)';
-  if (!tm) $('#ring').style.strokeDashoffset = ok ? 0 : 440 * off / live.length * .8;
+  const live = shields.filter(s => !s.na), off = live.filter(s => !s[3]).length, on = live.length - off;
+  const allSwitchesOn = live.length > 0 && off === 0;
+  $('#heroTitle').textContent = off ? 'Protection needs attention' : 'Supplemental protection active';
+  $('#heroSub').textContent = `${on}/${live.length} supplemental controls are switched on. File monitoring is limited to selected folders; Marsh does not yet intercept every file before execution or provide guaranteed ransomware rollback. Keep Microsoft Defender enabled.`;
+  $('#ringIc').innerHTML = '<img class="hero-emblem" src="../assets/shield-mark.png" alt="Marsh shield">'; $('#ringIc').style.color = allSwitchesOn ? 'var(--mint)' : 'var(--warn)';
+  if (!tm) $('#ring').style.strokeDashoffset = live.length ? 440 * off / live.length * .8 : 440;
 };
 (async () => {
   let st = {}; try { st = await call('shield:get'); } catch (e) { fail(e); }
@@ -143,8 +144,8 @@ window.health = function () {
     const id = SID[i];
     s[3] = st[id] ? 1 : 0; sws[i].forEach(b => b.setAttribute('aria-checked', !!s[3]));
     const sm = items[i] && items[i].querySelector('small');
-    if (sm && id === 'heur') sm.textContent = 'Checks scanned file content for suspicious patterns; this is not AI';
-    if (sm && id === 'ransom') sm.textContent = 'Alerts on decoy-file changes and unusual bursts; cannot reliably stop encryption';
+    if (sm && id === 'heur') sm.textContent = 'Rule-based file indicators are active; the new ML algorithm has no validated model installed yet';
+    if (sm && id === 'ransom') sm.textContent = 'Canary and file-change alerts only; no process containment or verified recovery';
     sws[i].forEach(b => b.addEventListener('click', async () => {
       const v = b.getAttribute('aria-checked') === 'true';
       try {
@@ -611,34 +612,12 @@ setTool('Running app scan', 'Inspect the on-disk executable images associated wi
   } catch (e) { m.body.innerHTML = `<p class="bd">${esc(e.message)}</p>`; }
 });
 
-setTool('Browser protection', 'Companion Chrome/Edge extension that blocks domains from Ed25519-signed Marsh threat definitions. It is not full phishing or scam protection.', 'Installation instructions', () => {
+setTool('Browser protection', 'Companion Chrome/Edge extension: signed domain blocking plus local page-structure and inline-script risk indicators. It does not inspect every network response or downloaded file.', 'Installation instructions', () => {
   const m = modal('Marsh Web Protection for Chrome and Edge');
-  m.body.innerHTML = `<p><b>Companion extension included in this release.</b></p><ol><li>Open Chrome or Edge and go to its Extensions page.</li><li>Enable Developer mode.</li><li>Choose “Load unpacked”.</li><li>Select the <code>browser-extension</code> folder from the extracted MarshAntiVirus project, or <code>resources\\browser-extension</code> beside the installed app's ASAR package.</li><li>Pin Marsh Web Protection and use its popup to update the threat list.</li></ol><p>The extension independently verifies the same Ed25519-signed definition bundle using its pinned public key, then installs up to 5,000 browser-native domain-blocking rules. It refreshes every 30 minutes and checks immediately when the extension starts or is updated. The popup asks for host permission only for the HTTPS feed host you choose.</p><p>This data covers known malware-distribution hosts. It is not a complete phishing, fraud, content-filtering or safe-search service.</p>`;
+  m.body.innerHTML = `<p><b>Companion extension included in this release.</b></p><ol><li>Open Chrome or Edge and go to its Extensions page.</li><li>Enable Developer mode.</li><li>Choose “Load unpacked”.</li><li>Select the <code>browser-extension</code> folder from the extracted MarshAntiVirus project, or <code>resources\\browser-extension</code> beside the installed app's ASAR package.</li><li>Pin Marsh Web Protection and use its popup to update the threat list.</li></ol><p>The extension independently verifies the same Ed25519-signed definition bundle using its pinned public key, then installs up to 5,000 browser-native domain-blocking rules. It refreshes every 30 minutes and checks immediately when the extension starts or is updated. The popup asks for host permission only for the HTTPS feed host you choose.</p><p>The extension also checks page structure and inline script indicators locally. It does not upload page contents, inspect every external script response, scan downloaded files, or guarantee that every phishing or malware page is detected.</p>`;
 });
 
-setTool('Password vault', 'Logins locked with AES-256 behind one master password. Locks itself after 5 minutes.', 'Open password vault', async () => {
-  const m = modal('Password vault');
-  const gen = () => { const cs = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%^&*-_', a = new Uint32Array(20); crypto.getRandomValues(a); return [...a].map(n => cs[n % cs.length]).join(''); };
-  async function locked() {
-    const st = await call('vault:status');
-    m.body.innerHTML = `<p>${st.exists ? 'Enter your master password.' : 'Choose a master password (12+ characters). There is no way to recover it if you forget it.'}</p><input class="in" type="password" id="vpw" autocomplete="off">`;
-    m.body.append(btn(st.exists ? 'Unlock' : 'Create vault', async () => { try { await call('vault:unlock', $('#vpw').value); open(); } catch (e) { fail(e); } }, 'pri'));
-    $('#vpw').addEventListener('keydown', e => { if (e.key === 'Enter') m.body.querySelector('.btn').click(); });
-  }
-  async function open() {
-    let l = await call('vault:list');
-    m.body.innerHTML = ''; const list = document.createElement('div'); list.className = 'list'; m.body.append(list);
-    l.forEach(x => list.append(itemRow('key', x.site, x.user, btn('Copy', async () => { await call('clip:copy', x.pass); toast('Password copied. It clears in 20 seconds.'); }),
-      btn('Delete', async () => { if (!(await call('dlg:confirm', 'Delete ' + x.site + '?'))) return; l = await call('vault:save', l.filter(y => y.id !== x.id)); open(); }, 'bad'))));
-    if (!l.length) list.innerHTML = '<p>No saved logins yet.</p>';
-    const f = document.createElement('div'); f.innerHTML = '<h2 style="margin-top:16px">Add a login</h2><input class="in" id="vs" placeholder="Website or app"><input class="in" id="vu" placeholder="Username or email"><input class="in" id="vp" placeholder="Password">';
-    m.body.append(f);
-    const r = document.createElement('div'); r.className = 'row';
-    r.append(btn('Generate', () => { $('#vp').value = gen(); }), btn('Save login', async () => { if (!$('#vs').value || !$('#vp').value) return toast('Add a site and a password'); try { l = await call('vault:save', [...l, { site: $('#vs').value, user: $('#vu').value, pass: $('#vp').value }]); open(); } catch (e) { fail(e); } }, 'pri'), btn('Lock', async () => { await call('vault:lock'); locked(); }));
-    m.body.append(r);
-  }
-  try { (await call('vault:status')).unlocked ? open() : locked(); } catch (e) { m.body.innerHTML = '<p class="bd">' + esc(e.message) + '</p>'; }
-});
+/* Password manager intentionally excluded from Marsh's user-facing features. */
 
 /* signed updates and keys */
 {

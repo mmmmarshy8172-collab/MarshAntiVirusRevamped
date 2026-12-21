@@ -1,39 +1,48 @@
-# MarshAntiVirus 0.5.2 — feature status against the nine-phase plan
+# MarshAntiVirus protection status — 0.5.11 review branch
 
-This status map is conservative. Source code, a UI control, a static test or a roadmap entry is not counted as a live Windows protection capability until it is built and tested on Windows.
+This status distinguishes working integrations from aspirations. A feature is not “Yes” merely because a switch, card, roadmap item or source file exists. Windows CI proves the build and regression suite passed; it does not certify detection rates or prove installation on a user's device.
 
-| Planned feature | 0.5.2 status | Evidence / remaining work |
+| Capability | Honest status | Current implementation and what is still required |
 |---|---|---|
-| Ed25519-signed threat definitions | Implemented in desktop and extension source | Canonical bundles, signature, validity window and monotonic sequence checks. No vendor signing key or hosted feed is supplied. |
-| Signed clean-hash allowlist | Implemented in desktop source | Only signed SHA-256 allowlist entries can suppress heuristic-only findings; exact malware and EICAR still take priority. |
-| Authenticode publisher allowlist | Partial; native WinVerifyTrust service source added, Windows validation pending | Native C++ `WinVerifyTrust` verifier and signer thumbprint extraction added; PowerShell fallback retained. Native binaries need Windows compilation and smoke testing; cached-only revocation may fail closed. Catalog signer thumbprints are not yet handled. |
-| NIST NSRL | Not implemented | No direct NSRL import or provenance-preserving advisory candidate pipeline. |
-| PE metadata and entropy inspection | Partial | Bounded PE header/section parser. No full static analysis or disassembler. |
-| YARA | Not implemented | No YARA engine or ruleset integration. |
-| 7-Zip / broader archives | Not implemented | Bounded custom ZIP/JAR/Office ZIP reader only. RAR, 7z, CAB, ISO, encrypted and ZIP64 formats are not inspected. |
-| Native Windows Service | Implemented in C++ source; Windows validation pending | SCM service host runs as LocalService and serves read-only health/signature requests. The executable has not been compiled or run on the target devices. |
-| Secured Named Pipe | Implemented in C++ source; Windows validation pending | Local-only pipe, restrictive SDDL, first-instance flag, bounded requests, timeouts. A separate client verifies pipe-server PID, SCM state, executable path and SCM-configured LocalService account. |
-| Scanner hosted in Windows service | Not implemented | File scanning, quarantine and real-time monitoring still run in Electron's main process. Closing Marsh exits those functions. |
-| `ReadDirectoryChangesW` + ETW | Not implemented | Current file watcher is best-effort Node filesystem watching. No ETW consumer is included. |
-| Filesystem minifilter driver | Not implemented | No `.sys` driver. Requires WDK development, signing and dedicated driver/HLK validation. |
-| AMSI provider | Not implemented | No COM provider or AMSI registration. |
-| Registry / scheduled-task / WMI persistence monitoring | Not implemented | Limited manual process-lineage checks only. |
-| Machine-learning PE classifier | Not implemented | Transparent heuristic rules only; no ML model is included or claimed. |
-| Ransomware canaries | Partial | Random per-session canaries and burst alerts. No process containment, reliable rollback or VSS snapshots. |
-| Browser protection | Partial | Manifest V3 extension verifies signed domain bundles and installs bounded domain rules. No Native Messaging host, full URL reputation, download interception or content inspection. |
-| WFP firewall | Not implemented | Existing Windows Firewall profile and per-app controls use command-line tooling; no WFP API/callout implementation. |
-| Password / secret storage | Partial | scrypt + AES-256-GCM vault, Electron OS-backed credential storage. No external cryptographic audit or Argon2id migration. |
-| VPN / identity protection | Partial | Windows VPN profile manager only. No Marsh VPN servers, identity restoration or continuous dark-web monitoring. |
-| WinPE recovery image | Not implemented | No bootable recovery environment. |
-| OSV/NVD vulnerability matching | Not implemented | No reliable installed product/version/CPE inventory pipeline. |
-| Release security | Partial | Pinned top-level build tools, install-script allowlist, npm audit gate, source tests, signing-key preflight and SECURITY.md. No checked-in lockfile until first Windows build; binaries/installer unsigned; no independent AV certification. |
+| Local file scanning | Partial | SHA-256 signed definitions, bounded PE/script heuristics and bounded ZIP inspection. RAR/7z/CAB/ISO, every file type and unlimited file sizes are not covered. |
+| Real-time file monitoring | Partial | Best-effort Node watchers for selected user folders while the desktop app runs. No system-wide coverage, kernel callbacks or guaranteed interception. |
+| System-wide pre-execution interception | No | No Marsh file-system minifilter is present. This can be built on Windows Filter Manager, but requires a minimal driver, Microsoft-assigned altitude, signed production package, HVCI/compatibility validation and independent attach/health tests before it can be called Yes. |
+| Ransomware protection | Partial | Session canaries and file-change burst alerts. They do not contain the responsible process or guarantee prevention/recovery. Windows Defender Controlled Folder Access is read-only assessed; Marsh does not silently change it. |
+| Browser malware/phishing analysis | Partial | Signed domain blocking plus bounded local DOM/inline-script checks for suspicious dynamic execution, unsafe credential destinations and hidden unsandboxed frames. Heuristics warn only. External script response bodies, all network responses and downloaded file bytes are not comprehensively inspected. |
+| Phishing and scam protection | Partial | Page indicators can identify certain suspicious credential and script patterns. No broad reputation/brand impersonation engine, payment-fraud coverage or guarantee against new phishing pages. |
+| Non-LLM malware AI | Algorithm prototype | Local L2-regularized logistic-regression feature extraction, inference, and a guarded trainer now exist. No model is bundled or active: a representative, provenance-tracked benign/malicious PE dataset and held-out validation meeting the false-positive/recall gates are required before installing weights. It is not an LLM and sends no files to a cloud model. |
+| Firewall | Yes — Windows integration | Marsh controls Windows Defender Firewall profiles and creates per-application inbound/outbound rules using netsh advfirewall. This is not a custom WFP callout, IDS/IPS or deep packet inspection engine. Keep Windows Firewall enabled. |
+| Kernel-level Marsh protection | No | Driver inventory and Windows kernel-security posture are read-only. The minifilter design is feasible but no Marsh driver is installed, signed or attached. ELAM/PPL are separate certified milestones. |
+| Custom WireGuard VPN | No | Existing tool only manages profiles already configured in Windows. Marsh has no WireGuard tunnel service, VPN endpoints, operated server fleet, DNS routing/kill switch or leak-test evidence. A working product needs all of those; bundling WireGuard alone is not a VPN service. |
+| Password manager | No | Removed from the user-facing UI and Electron IPC allowlist. The old vault source remains dormant for compatibility/test purposes, not exposed as a product feature. |
+| Identity monitoring | No | No identity or dark-web monitoring feature is included. |
+| Driver safety | Read-only audit | Driver images, including signed drivers, are inspected for evidence; the audit never automatically disables, blocks, modifies or quarantines genuine drivers based on age, publisher or heuristics. |
 
-## 0.5.2 implementation notes
+## Implementation gates before stronger claims
 
-- The native service and authenticated native client are new Windows C++ targets in `native-service/`.
-- `build.bat` builds them with CMake and Visual Studio C++ before Electron packaging.
-- The native client authenticates the named-pipe server against SCM process state and LocalService identity before using the endpoint.
-- The service currently exposes only read-only status and WinVerifyTrust Authenticode operations. It does not host the scanner yet.
-- Electron's Tools page reports the actual native service availability; absence is visible and does not get represented as active native protection.
-- JavaScript regression suite: 137 checks passed. `npm run check` and the static native-service package checks passed.
-- Native C++ compilation, installation, service lifecycle and smoke tests remain pending on Windows 10 22H2 and Windows 11 26H2 physical devices.
+### File-system and kernel layer
+1. Continue with a minimal Windows Filter Manager minifilter prototype in observation-only mode. Keep complex parsing, ML, archive logic and network requests in user mode.
+2. Add authenticated bounded communication with the protected service and measurable coverage/queue-drop health.
+3. Test only in disposable, snapshotted virtual machines with Secure Boot and HVCI enabled; use Driver Verifier only in those disposable VMs.
+4. Complete driver lifetime/IRQL/reentrancy/paging-I/O/unload review, filesystem and security-product compatibility, applicable Microsoft signing and HLK/WHCP gates.
+5. Only then consider narrow pre-operation deny decisions for a verified high-confidence malicious file. Unknown verdicts, service timeouts and ambiguous drivers must fail safely.
+
+### Ransomware and recovery
+- Add observable process attribution and carefully bounded containment; do not kill processes based only on canary or heuristic suspicion.
+- Offer explicit, user-approved Defender Controlled Folder Access integration and confirm its actual Windows state rather than claiming Marsh implements it.
+- Recovery needs independently verified backups or a separate recovery environment. A local watcher cannot restore data already encrypted or destroyed.
+
+### Browser and phishing
+- Keep page inspection local and bounded. Add separately reviewed browser download-to-desktop scanning through an authenticated Native Messaging host before making download claims.
+- Do not claim visibility into all encrypted network response bodies. Browser heuristics remain advisory until tested on representative benign and malicious corpora.
+
+### Malware model
+- Curate the feature dataset with trustworthy provenance, duplicates removed, family/time-based separation and a held-out set.
+- The trainer rejects insufficient datasets and models that fail at least 90% held-out recall with no more than 1% false positives. Those thresholds are release gates, not proof of universal detection.
+- Review model weights and sign/pin the exact artifact before packaging it. Until then, inference reports model-not-installed.
+
+### WireGuard VPN
+- Use the supported Windows embeddable WireGuard service/library, a least-privileged service boundary, authenticated configuration, DNS leak protection, an IPv4/IPv6 kill switch, reconnect handling and clear connection state.
+- Operate or explicitly provision trusted VPN server endpoints, key rotation, routing, DNS resolvers, capacity, privacy policy and independent DNS/IP leak tests. Do not label the feature Yes before a tunnel is connected and tested.
+
+Keep Microsoft Defender, Windows Firewall, Secure Boot, Memory Integrity and Windows recovery protections enabled throughout development.

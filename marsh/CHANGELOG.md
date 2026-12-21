@@ -1,3 +1,11 @@
+## 0.5.11 review-branch follow-up — browser inspection and malware-ML prototype
+
+- Added bounded, local browser-page analysis for suspicious inline dynamic execution, risky credential-form destinations and hidden unsandboxed frames. The extension warns rather than auto-blocking heuristic-only findings and does not upload page contents.
+- Documented browser inspection limits: external script responses, full network bodies and download bytes are not comprehensively scanned.
+- Added a non-LLM L2-regularized logistic-regression malware classifier, feature extraction and a guarded JSONL trainer with a held-out validation gate. No trained model is bundled or active until a curated dataset passes the validation requirements.
+- Removed the password vault from the desktop UI and preload/main IPC surface. No identity-monitoring feature was added.
+- Corrected the dashboard wording so enabled selected-folder watchers are not presented as system-wide or pre-execution protection.
+- Updated the feature-status record: Windows Defender Firewall integration is active; Marsh's own minifilter, ransomware containment/recovery and WireGuard VPN remain unimplemented and are not shown as Yes.
 ## 0.5.11 — Windows security posture visibility
 
 - Expanded the read-only Protection-page assessment to include Windows version, Secure Boot, TPM, VBS, Credential Guard, HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, hypervisor-enforced paging translation, vulnerable-driver blocklist policy, Defender real-time/behavior/network/PUA/cloud/Tamper Protection, Attack Surface Reduction rule modes, and Controlled Folder Access.

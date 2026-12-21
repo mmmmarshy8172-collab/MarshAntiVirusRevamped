@@ -778,6 +778,12 @@ ok(uiBridge.includes("button.disabled = true") && uiBridge.includes("b.disabled 
     ok(mainText.includes(`H('${channel}'`), `Main process implements ${channel}`);
   }
 
+const managerDisabledMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const managerDisabledPreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
+const managerDisabledBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(!managerDisabledBridge.includes("setTool('Password vault'") && !managerDisabledPreload.includes("'vault:status'") && !managerDisabledMain.includes("H('vault:status'"), 'Password manager UI and main-process IPC are not exposed');
+ok(managerDisabledBridge.includes("setTool('Password breach check'"), 'Separate password breach check remains distinct from a password manager');
+
 const postureMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
 const posturePreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
 const postureBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');

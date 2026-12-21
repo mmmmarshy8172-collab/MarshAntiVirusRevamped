@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Marsh Web Protection",
   "version": "0.5.11",
-  "description": "Blocks domains from Ed25519-signed Marsh threat definitions and shows a Marsh-branded block page.",
+  "description": "Signed Marsh threat-domain blocking with local page-structure and inline-script risk indicators.",
   "permissions": [
     "declarativeNetRequest",
     "storage",
@@ -39,5 +39,19 @@
   "host_permissions": [
     "http://*/*",
     "https://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "page-inspector.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
   ]
 }

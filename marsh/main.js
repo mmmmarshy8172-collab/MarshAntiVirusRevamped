@@ -8,7 +8,7 @@ if (process.platform === 'win32') app.setAppUserModelId('com.marsh.antivirus');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 const store = require('./engine/store'), defs = require('./engine/defs'), sc = require('./engine/scanner');
-const Q = require('./engine/quarantine'), T = require('./engine/tools'), V = require('./engine/vault'), RT = require('./engine/realtime');
+const Q = require('./engine/quarantine'), T = require('./engine/tools'), RT = require('./engine/realtime');
 const SecretStore = require('./engine/secretStore');
 const SafeStorageAdapters = require('./engine/electronSafeStorage');
 const ProcessSignals = require('./engine/processSignals');
@@ -649,12 +649,6 @@ H('fw:unblock', async name => {
   store.get().settings.blockedApps = store.get().settings.blockedApps.filter(x => x.name !== name);
   store.save();
 });
-
-H('vault:status', () => V.status());
-H('vault:unlock', pw => V.unlock(pw));
-H('vault:lock', () => V.lock());
-H('vault:list', () => V.list());
-H('vault:save', l => V.save(l));
 
 H('clip:copy', t => {
   clipboard.writeText(String(t));

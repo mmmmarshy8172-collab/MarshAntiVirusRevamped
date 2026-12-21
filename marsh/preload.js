@@ -11,7 +11,7 @@ const INVOKE_CHANNELS = new Set([
   'defs:signed', 'fw:mode', 'fw:list', 'fw:block', 'fw:pick', 'fw:unblock',
   'defender:update', 'defender:scan', 'defender:history', 'processes:scan',
   'attachments:scan', 'vpn:list', 'vpn:connect', 'vpn:disconnect', 'vpn:settings', 'privacy:audit', 'privacy:open',
-  'vault:status', 'vault:unlock', 'vault:lock', 'vault:list', 'vault:save', 'clip:copy'
+  'clip:copy'
 ]);
 const EVENT_CHANNELS = new Set(['event', 'scan:progress']);
 

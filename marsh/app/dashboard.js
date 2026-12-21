@@ -170,11 +170,11 @@ applyL();drawRows();
 
 /* shields and quick switches */
 const shields=[
- ['shield','Real-time folder monitoring','Watches selected common folders for new or changed files',1],
- ['globe','Web shield','Blocks domains on its hosts-file list; not full browser inspection',1],
- ['lock','Ransomware activity monitor','Uses decoy files and change-rate alerts; it cannot stop every attack',1],
+ ['shield','Selected-folder file monitoring','Watches Downloads, Desktop, Documents and temporary folders while Marsh is running; not system-wide or pre-execution',1],
+ ['globe','Browser and web protection','Signed domain blocking plus local page/inline-script indicators in the companion extension; no full network-body or download scanning',1],
+ ['lock','Ransomware activity alerts','Canary and file-change alerts; no guaranteed prevention, process containment or rollback',1],
  ['plug','USB guard','Polls for new removable drives and scans them after detection',1],
- ['cpu','Heuristic analysis','Checks selected files for suspicious patterns; may miss malware or flag safe files',1],
+ ['cpu','File analysis and ML prototype','Rule-based indicators are active; a validated trained ML model is not installed',1],
 ];
 function sw(on,cb){const b=document.createElement('button');b.className='sw';b.setAttribute('role','switch');b.setAttribute('aria-checked',!!on);b.onclick=()=>{const v=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',v);cb&&cb(v)};return b}
 const sws=[];
@@ -184,8 +184,8 @@ shields.forEach((s,i)=>{
     const b=sw(s[3],v=>{s[3]=v?1:0;sws[i].forEach(x=>x.setAttribute('aria-checked',v));toast(s[1]+(v?' is on':' is off'));health()});
     (sws[i]=sws[i]||[]).push(b);d.append(b);$(sel).append(d)})});
 function health(){
-  $('#heroTitle').textContent='Your Device is Marsh-Secured';
-  $('#heroSub').textContent='Loading actual shield and security-definition status…';
+  $('#heroTitle').textContent='Supplemental protection';
+  $('#heroSub').textContent='Loading supplemental monitoring status. System-wide pre-execution interception is not yet implemented.';
   $('#ringIc').innerHTML='<img class="hero-emblem" src="../assets/shield-mark.png" alt="Marsh shield">';$('#ringIc').style.color='var(--mint)';
 }
 let tm=null,mode='Quick scan';health();

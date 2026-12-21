@@ -11,6 +11,7 @@ const defs = require('./defs');
 const Archives = require('./archives');
 const PE = require('./pe');
 const Authenticode = require('./authenticode');
+const MalwareAI = require('./malwareAi');
 
 const EICAR = ['X5O!P%@AP[4\\PZX54(P^)7CC)7}', '$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!', '$H+H*'].join('');
 const EXE = new Set(['.exe', '.dll', '.scr', '.com', '.sys', '.cpl', '.msi', '.pif']);
@@ -350,6 +351,12 @@ if (
     }
   }
 }
+
+  result.ai = MalwareAI.classify(result);
+  if (result.ai.available && result.ai.suspicious) {
+    result.score = Math.max(result.score, 75);
+    result.reasons.push('The locally installed, validated malware classifier marked this file for review');
+  }
 
   if (result.signatureMatch) result.verdict = 'signature-match';
 else if (result.testSample) result.verdict = 'test-sample';
