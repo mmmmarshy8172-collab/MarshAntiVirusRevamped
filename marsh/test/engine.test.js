@@ -185,7 +185,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(processAlerts.length === 1 && processAlerts[0].confidence === 'review-required' && !('commandLine' in processAlerts[0]), 'Process lineage scanner reports encoded PowerShell from Office without exposing full command lines');
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
   const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
-  ok(navigationExtensionManifest.version === '0.5.3', 'Browser navigation fix ships as a new extension version for Chrome reload/update detection');
+  ok(navigationExtensionManifest.version === '0.5.4', 'Browser navigation fix ships as a new extension version for Chrome reload/update detection');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
   ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
   ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
@@ -197,6 +197,8 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   const extensionPopup = fs.readFileSync(path.join(__dirname, '../browser-extension/popup.js'), 'utf8');
   ok(extensionBackground.includes('navigationRules: rules.filter') && extensionPopup.includes('status.navigationRules'),
     'Browser extension reports how many installed signed rules cover top-level navigation');
+  ok(extensionBackground.includes('const REFRESH_INTERVAL_MINUTES = 2;') && (extensionBackground.match(/periodInMinutes: REFRESH_INTERVAL_MINUTES/g) || []).length === 2,
+    'Signed definitions refresh every two minutes after install and browser startup');
   const desktopPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../engine/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   const extensionPublic = crypto.createPublicKey(fs.readFileSync(path.join(__dirname, '../browser-extension/trusted-definition-key.pem'))).export({ type: 'spki', format: 'der' });
   ok(desktopPublic.equals(extensionPublic), 'Desktop engine and browser extension pin exactly the same Ed25519 definition key');
