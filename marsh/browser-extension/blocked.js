@@ -93,9 +93,10 @@ getBlockedSite().then(blockInfo => {
       const findings = Array.isArray(blockInfo.findings) ? blockInfo.findings.slice(0, 5).join(' ') : '';
       detail.textContent = 'Local inspection score: ' + Number(blockInfo.score || 0) + '/100. ' + findings + ' This is a heuristic security decision, not proof that every page element is malicious.';
     }
-    aiStatus.textContent = 'LOCAL CODE REVIEW';
-    aiCategory.textContent = 'Blocked by Marsh locally';
-    aiSummary.textContent = 'This block was triggered on your device by multiple independent suspicious page indicators. It did not require Groq or an external threat feed.';
+    const localNote = document.createElement('p');
+    localNote.className = 'ai-confidence';
+    localNote.textContent = 'Block source: local code review · Groq and threat-feed access were not required.';
+    aiIndicators.replaceChildren(localNote);
   } else {
     const detail = document.querySelector('.detail p');
     if (detail) detail.textContent = 'This domain matched Marsh’s verified threat-protection list. The connection was blocked to help keep your device and information safe.';
