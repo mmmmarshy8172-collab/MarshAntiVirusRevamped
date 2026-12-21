@@ -1,84 +1,79 @@
-# MarshAntiVirus Cloudflare update server (R2 + Worker)
+# MarshAntiVirus Cloudflare update server (Workers + private GitHub Releases; no R2)
 
-This folder contains a read-only Cloudflare Worker that combines three download paths:
+This setup uses a Cloudflare Worker as a small authenticated download proxy for release assets in your private GitHub repository. It does not require R2 or a paid object-storage product.
 
-- `/definitions/latest.json` proxies the existing live, signed definitions Worker. The response body is passed through unchanged so its Ed25519 signature remains valid.
-- `/source/<MarshAntiVirus-*.zip>` downloads a source ZIP stored in R2.
-- `/releases/<file>` downloads an installer/release file stored in R2.
-- `/browser/<file>.zip` optionally downloads a browser-extension ZIP stored in R2.
-- `/metadata/latest.json` serves optional release information from R2.
+## Routes
 
-The Worker does not compile source, sign definitions, or accept public uploads. Upload files through the Cloudflare R2 dashboard. Keep the R2 bucket private; the Worker accesses it using a private R2 binding.
+- `/definitions/latest.json` proxies the existing signed-definitions Worker unchanged. The response body is passed through, so its Ed25519 signature remains valid.
+- `/metadata/latest.json` reports the latest published GitHub Release and its approved assets.
+- `/source/<MarshAntiVirus-*.zip>` streams a source ZIP attached to the latest release.
+- `/releases/<MarshAntiVirus-*.exe|*.blockmap|*.yml|*.yaml|*.zip>` streams an installer or another approved release asset.
+- `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP.
 
-## A. Create the private R2 bucket
+## A. Prepare GitHub
 
-1. Sign in to the Cloudflare dashboard.
-2. Open **Storage & databases → R2 object storage** (the menu label may vary).
-3. Choose **Create bucket**.
-4. Name it exactly `marsh-updates` and create it.
-5. Leave the bucket private. Do not enable the public `r2.dev` URL; the Worker will serve approved object paths.
+1. Keep `MarshAntiVirusRevamped` private.
+2. Create a **fine-grained personal access token** restricted to this repository only.
+3. Give it **Contents: read-only** permission. Do not grant write, workflow, administration, or organization permissions.
+4. Copy the token once and keep it private. Do not paste it into ChatGPT, source files, the installer, GitHub, or release assets.
+5. When ready to publish, create a GitHub Release and attach reviewed files named with the `MarshAntiVirus-` prefix, for example:
+   - `MarshAntiVirus-0.5.6-Source.zip`
+   - `MarshAntiVirus-Setup-0.5.6.exe`
+   - `MarshAntiVirus-Setup-0.5.6.exe.blockmap` (only if your build creates one)
 
-Cloudflare's current dashboard upload flow is: R2 → select the bucket → **Upload** → choose files. Folders in R2 are object-key prefixes. For a folder, create a folder or upload an object with the appropriate key/prefix.
+Do not attach private signing keys, API tokens, passwords, or user data. Review the ZIP contents before publishing.
 
-## B. Upload files to R2
+## B. Create the update-hub Worker
 
-Upload these objects using the exact object keys:
+Do not overwrite or delete your existing definitions Worker at `https://muddy-unit-9c45.mmmmarshy8172.workers.dev/`.
 
-| Object key | File to upload |
-|---|---|
-| `source/MarshAntiVirus-0.5.6-Cloudflare-Source.zip` | The source ZIP made from this project (not the installer) |
-| `releases/MarshAntiVirus-Setup-0.5.6.exe` | Your Windows installer after you build it on Windows |
-| `releases/MarshAntiVirus-Setup-0.5.6.exe.blockmap` | The matching blockmap if Electron Builder creates one |
-| `metadata/latest.json` | Optional release information; template is in `cloudflare-update-hub/metadata-latest.example.json` |
+1. In Cloudflare Dashboard, open **Workers & Pages** and choose **Create** → **Worker**.
+2. Name the new Worker `marsh-update-hub`.
+3. Deploy the starter Worker once, then open **Edit code**.
+4. Replace the starter code with the complete contents of `cloudflare-update-hub/src/index.mjs` from this project and deploy.
+5. Open the new Worker → **Settings** → **Variables and Secrets**.
+6. Add these plain-text variables:
 
-You can upload a different version later. Keep the filename and object key in sync. The Worker only serves allowlisted file-name patterns under these prefixes; it never exposes bucket listing.
+   | Variable | Value |
+   |---|---|
+   | `DEFINITIONS_ORIGIN` | `https://muddy-unit-9c45.mmmmarshy8172.workers.dev/` |
+   | `GITHUB_OWNER` | `mmmmarshy8172-collab` |
+   | `GITHUB_REPO` | `MarshAntiVirusRevamped` |
 
-The supplied source archive is small. The installer may be over 100 MB; Cloudflare recommends multipart/resumable upload for larger objects if a simple dashboard upload does not complete reliably.
+7. Add an encrypted **Secret** named `GITHUB_TOKEN` and paste the fine-grained read-only token into the secret value field. Save and redeploy.
+8. Keep the Worker's `workers.dev` route enabled. **No R2 bucket or binding is required.**
 
-## C. Create the update-hub Worker without replacing your existing definitions Worker
+The same non-secret variables are in `cloudflare-update-hub/wrangler.jsonc`. Do not put `GITHUB_TOKEN` in that file.
 
-**Do not overwrite or delete** your existing Worker at `https://muddy-unit-9c45.mmmmarshy8172.workers.dev/`. The hub proxies that endpoint for definitions and serves source/release files from R2.
+## C. Verify the Worker
 
-1. In the Cloudflare dashboard, open **Workers & Pages** and choose **Create** → **Worker**.
-2. Name the new Worker `marsh-update-hub` (or another available name).
-3. Create/deploy the starter Worker once, then open its **Edit code** view.
-4. Replace the starter code with the complete contents of `cloudflare-update-hub/src/index.mjs` from this project, then deploy.
-5. Open the new Worker → **Settings** → **Bindings** → **Add** → **R2 bucket**.
-6. Set the variable/binding name to `MARSH_UPDATES`, select the bucket `marsh-updates`, and save.
-7. Open **Settings → Variables and Secrets** (or the Worker's variables area). Add a plain-text variable named `DEFINITIONS_ORIGIN` with this value:
-   `https://muddy-unit-9c45.mmmmarshy8172.workers.dev/`
-8. Deploy/redeploy the Worker after adding the binding and variable. Ensure its `workers.dev` route is enabled.
+Copy the exact `workers.dev` URL shown by Cloudflare. Do not guess the account subdomain. Open these paths:
 
-The same binding and variable are documented in `cloudflare-update-hub/wrangler.jsonc` for a Wrangler-based deployment. If using the dashboard editor, configure the binding and variable in the dashboard as described above.
+- `<NEW_WORKER_URL>/definitions/latest.json` — should show JSON with `format` equal to `marsh-definition-bundle-v1`.
+- `<NEW_WORKER_URL>/metadata/latest.json` — should show the latest published release tag and attached assets.
+- `<NEW_WORKER_URL>/source/MarshAntiVirus-0.5.6-Source.zip` — should download the source ZIP if that exact asset is attached to the latest release.
+- `<NEW_WORKER_URL>/releases/MarshAntiVirus-Setup-0.5.6.exe` — should download the installer if attached to that release.
 
-## D. Verify the new Worker
+If metadata or downloads return `503`, check that the `GITHUB_TOKEN` Worker secret exists. If they return `502`, check the token's repository selection and **Contents: read-only** permission. If a file returns `404`, check the exact asset name and confirm it is attached to a **published** release (not a draft or prerelease).
 
-Copy the exact `workers.dev` URL shown by Cloudflare. Do not guess the account subdomain. Test these paths in a browser:
+## D. Point Marsh at the definitions endpoint
 
-- `<NEW_WORKER_URL>/definitions/latest.json` — should display raw JSON with `format` equal to `marsh-definition-bundle-v1`.
-- `<NEW_WORKER_URL>/source/MarshAntiVirus-0.5.6-Cloudflare-Source.zip` — should download the source ZIP.
-- `<NEW_WORKER_URL>/releases/MarshAntiVirus-Setup-0.5.6.exe` — should download the installer after you upload it.
+After deployment, enter the exact `<NEW_WORKER_URL>/definitions/latest.json` address in both places:
 
-If a download returns `404`, check the exact R2 object key. If definitions return `502`, verify the old definitions Worker is still active and that `DEFINITIONS_ORIGIN` is exactly correct.
+1. Marsh desktop app → **Tools** → **Signed security updates** → URL field → save and press **Update signed definitions**.
+2. Chrome/Edge → Marsh Web Protection extension → popup → URL field → Save. Grant the host permission when prompted.
 
-## E. Point Marsh at the hub
+The current source defaults to your original live feed URL until you configure the new hub URL.
 
-After the new Worker has been deployed, change the signed-definition URL in both places:
+## E. Update behavior and limitations
 
-1. Marsh desktop app → **Tools** → **Signed security updates** → URL field → save the `/definitions/latest.json` URL and press **Update signed definitions**.
-2. Chrome/Edge → Marsh Web Protection extension → popup → URL field → Save. Grant the host permission when prompted. The extension then verifies the bundle and installs its dynamic blocking rules.
+- The feed publisher may update its source JSON every minute. The desktop client checks every 15 minutes; the browser extension checks every 30 minutes and at startup/extension update. Manual refresh is available.
+- The Worker only distributes definitions. It never signs or modifies them. The upstream feed must return the exact signed JSON bundle.
+- The Worker has no public upload method. Publish assets through GitHub Releases using your authenticated account.
+- Hosting a ZIP or installer does not automatically install it. The current application has no complete in-app application auto-updater; releases are downloadable through the Worker only.
+- The browser extension blocks domains in a valid signed bundle. It does not yet perform complete webpage-content phishing analysis.
+- This is supplemental protection, not a certified antivirus replacement. Keep Microsoft Defender enabled.
 
-The current source defaults to the original live feed URL so it remains usable before the hub exists. The new hub URL is unknown until Cloudflare deploys it, so enter the actual URL shown by Cloudflare.
+## F. Signing-key warning
 
-## F. Important behavior and limitations
-
-- The feed publisher can update the source JSON every minute. The Marsh desktop app checks at most every 15 minutes; the browser extension checks every 30 minutes and on startup/extension update. Manual refresh is available.
-- The Worker only distributes definitions. It never signs them. The upstream definitions publisher must return the exact Ed25519-signed JSON bundle.
-- The Worker is read-only: do not add public POST/PUT upload routes. Upload through the authenticated Cloudflare dashboard.
-- Hosting a ZIP/installer does not automatically install it. This project currently includes the manual Windows build/release flow; a complete in-app application auto-updater is a separate feature and is not claimed here.
-- The browser extension blocks domains present in a valid signed bundle. It does not yet inspect page contents or identify every new phishing page.
-- This application is supplemental protection, not a Microsoft Defender replacement or a certified antivirus product. Keep Microsoft Defender enabled.
-
-## G. Signing-key warning
-
-A private signing key uploaded to a chat or included in a project ZIP must be treated as exposed. The project ZIP contains public verification keys only. Before any public release, generate a fresh Ed25519 key pair locally with `tools/generate-definition-keys.js`, pin the new public key in both app and extension, and have the trusted publishing process sign future bundles with the matching private key. Keep that private key out of the ZIP, Git, installer, R2 objects, and public Worker code. The old feed key should be for local compatibility testing only until rotation is completed.
+A private signing key uploaded to a chat or included in a project ZIP must be treated as exposed. The repository should contain public verification keys only. Before any public release, generate a fresh Ed25519 key pair locally, pin the new public key in both app and extension, and sign future bundles with the matching private key. Keep that private key out of the ZIP, Git, installer, Cloudflare Worker code, Worker variables, and release assets. The GitHub token is a separate credential and belongs only in the encrypted Cloudflare Worker Secret named `GITHUB_TOKEN`.
