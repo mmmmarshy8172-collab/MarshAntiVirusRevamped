@@ -667,7 +667,7 @@ const RELEASE_METADATA_URL = 'https://marsh-update-hub.mmmmarshy8172.workers.dev
 let latestAppRelease = null;
 function compareVersions(a, b) {
   const parse = value => {
-    const match = String(value || '').trim().replace(/^v/i, '').match(/^(\\d+)\\.(\\d+)\\.(\\d+)(?:[-+].*)?$/);
+    const match = String(value || '').trim().replace(/^v/i, '').match(/^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);
     return match ? match.slice(1, 4).map(Number) : null;
   };
   const left = parse(a), right = parse(b);
@@ -690,7 +690,7 @@ async function checkApplicationUpdate() {
     if (!metadata || metadata.product !== 'MarshAntiVirus' || metadata.prerelease === true ||
         typeof metadata.version !== 'string' ||
         typeof metadata.releaseNotesUrl !== 'string' ||
-        !/^https:\\/\\/github\\.com\\/[^/]+\\/[^/]+\\/releases\\/tag\\/[A-Za-z0-9._-]+$/.test(metadata.releaseNotesUrl)) {
+        !/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\/[A-Za-z0-9._-]+$/.test(metadata.releaseNotesUrl)) {
       throw new Error('Update service returned invalid release metadata.');
     }
     const comparison = compareVersions(metadata.version, app.getVersion());
@@ -710,7 +710,7 @@ async function checkApplicationUpdate() {
           defaultId: 0,
           cancelId: 1,
           message: 'MarshAntiVirus ' + metadata.version + ' is available.',
-          detail: 'Installed version: ' + app.getVersion() + '\\nThe update will not be installed automatically.'
+          detail: 'Installed version: ' + app.getVersion() + '\nThe update will not be installed automatically.'
         });
         if (choice.response === 0) await shell.openExternal(metadata.releaseNotesUrl);
       }
