@@ -16,6 +16,8 @@ The browser extension blocks domains in valid signed definitions. It does not ye
 
 ## What's new in 0.5.6 and carried-forward features
 
+- Updated Marsh Web Protection to extension version 0.5.6 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.6.zip` artifact. This ZIP is separate from the desktop installer.
+
 - Fixed Electron 45+ `safeStorage.decryptStringAsync()` handling: the asynchronous API returns an object containing `result` and `shouldReEncrypt`, not a plain string.
 - Added a shared safeStorage adapter for API credentials and quarantine keys, including validation of decrypted 32-byte quarantine keys and persistence of rotated ciphertext.
 - Quarantine-key initialization errors no longer prevent the desktop window from opening. Existing quarantine data is preserved; quarantine add/restore are disabled with an explicit warning until the protected key can be opened.
@@ -67,6 +69,10 @@ node tools\sign-definitions.js malware-sha256.txt "%USERPROFILE%\MarshAVSigning\
 ```
 
 Host the resulting bundle over HTTPS and configure its URL under Tools → Signed security updates. Every bundle must have a valid Ed25519 signature, a current validity window, a higher sequence, bounded collections and valid normalized entries. Do not add broad publisher or clean-file allowlists without review.
+
+## Install Marsh Web Protection in Chrome or Edge
+
+The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.6.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.6. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
 
 ## Build the Windows installer
 
