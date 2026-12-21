@@ -52,8 +52,11 @@ async function junk(dirs, { clean = false, minAge = 2 * 36e5 } = {}) {
 // lstat() and FileHandle.stat(). Use the volume + creation time there, while
 // retaining the stronger device/inode identity check on POSIX.
 function sameFileIdentity(a, b) {
-  if (a.dev !== b.dev) return false;
-  return WIN ? a.birthtimeMs === b.birthtimeMs : a.ino === b.ino;
+  // Windows may report dev=0 for lstat() but a volume identifier for an
+  // already-open handle. Its inode and creation time remain comparable.
+  return WIN
+    ? a.ino === b.ino && a.birthtimeMs === b.birthtimeMs
+    : a.dev === b.dev && a.ino === b.ino;
 }
 async function shred(file, passes = 3) {
   const st = await fsp.lstat(file);
@@ -61,7 +64,7 @@ async function shred(file, passes = 3) {
   const fd = await fsp.open(file, 'r+');
   try {
     const opened = await fd.stat();
-    if (!sameFileIdentity(opened, st) || opened.size !== st.size || opened.mtimeMs !== st.mtimeMs) throw new Error('The selected file changed before it could be shredded. (diagnostic: ' + JSON.stringify({ platform: process.platform, pathDev: st.dev, handleDev: opened.dev, pathIno: st.ino, handleIno: opened.ino, pathBirth: st.birthtimeMs, handleBirth: opened.birthtimeMs, pathSize: st.size, handleSize: opened.size, pathMtime: st.mtimeMs, handleMtime: opened.mtimeMs }) + ')');
+    if (!sameFileIdentity(opened, st) || opened.size !== st.size || opened.mtimeMs !== st.mtimeMs) throw new Error('The selected file changed before it could be shredded.');
     const CH = 1 << 20, buf = Buffer.alloc(CH);
     for (let p = 0; p < passes; p++) {
       for (let o = 0; o < st.size; o += CH) {
