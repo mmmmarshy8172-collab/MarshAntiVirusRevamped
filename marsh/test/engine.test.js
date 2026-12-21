@@ -187,7 +187,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
   ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.6', 'Browser extension version matches the desktop package release version 0.5.6');
   ok(MarshRules.normalizeDomains(['Example.COM.'])[0] === 'example.com', 'Browser extension normalizes valid trailing-dot domains like the desktop verifier');
-  ok(MarshRules.normalizeThumbprints(['aa bb cc dd'.replace(/ /g, '')])[0] === 'AABBCCDD', 'Browser extension normalizes certificate thumbprints consistently');
+  ok(MarshRules.normalizeThumbprints(['aa '.repeat(20)])[0] === 'AA'.repeat(20), 'Browser extension normalizes certificate thumbprints consistently');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
   ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
   ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
