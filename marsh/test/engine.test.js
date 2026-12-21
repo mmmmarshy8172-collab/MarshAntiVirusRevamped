@@ -325,9 +325,20 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(defs.has(feedHash1), 'Unsigned HTTPS hash feeds cannot replace trusted definitions');
   const expired = makeBundle(2, { issuedAt: Date.now() - 10 * 86400000, expiresAt: Date.now() - 86400000 });
   await assert.rejects(() => defs.applySignedBundle(expired), /expired/);
-  const secondBundle = makeBundle(2);
+  const allowlistedDriverImage = write('samples/vendor-driver.sys', validPEFixture());
+  const allowlistedDriverHash = crypto.createHash('sha256').update(fs.readFileSync(allowlistedDriverImage)).digest('hex');
+  const secondBundle = makeBundle(2, { allowlistHashes: [cleanAllowHash, allowlistedDriverHash] });
   const update = await defs.updateSignedBundle('https://feed.example/signed.json', async () => JSON.stringify(secondBundle));
   ok(update.sequence === 2 && defs.has(archivePayloadHash), 'A newer signed HTTPS bundle is accepted and activated atomically');
+  ok(defs.isAllowlistedHash(allowlistedDriverHash), 'Synthetic vendor driver hash is included in the signed clean-driver allowlist');
+  ok(await scanner.inspect(allowlistedDriverImage) === null,
+    'Ordinary scanning respects an exact signed clean-driver hash allowlist');
+  const deepAllowlistedDriver = await scanner.inspect(allowlistedDriverImage, {
+    deepAudit: true, returnAssessment: true
+  });
+  ok(deepAllowlistedDriver && deepAllowlistedDriver.sha256 === allowlistedDriverHash &&
+    deepAllowlistedDriver.pe?.valid === true && deepAllowlistedDriver.hashSkipped === false,
+    'Deep driver audit still hashes and parses a publisher-allowlisted driver image');
   await assert.rejects(() => defs.applySignedBundle(firstBundle), /not newer/);
   ok(defs.getStatus().sequence === 2, 'Older signed bundles are rejected to prevent ordinary rollback');
   const staleDir = path.join(tmp, 'stale-install'); fs.mkdirSync(staleDir);
@@ -356,6 +367,15 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   defs.init(defsDir, { publicKeyPem: publicPem });
   ok(defs.getStatus().loaded && defs.has(feedHash1), 'Pinned-key initialization restores the verified bundle');
 
+  const malformedDriverImage = write('samples/malformed-driver.sys', Buffer.from('synthetic-not-a-valid-driver-image'));
+  const malformedDriverScan = await scanner.inspect(malformedDriverImage, {
+    deepAudit: true, returnAssessment: true
+  });
+  const malformedDriverAssessment = DriverAudit.assess(driverInventory.items[0], malformedDriverScan);
+  ok(malformedDriverScan?.pe?.valid === false &&
+    malformedDriverAssessment.classification === 'structure-review' &&
+    malformedDriverAssessment.blocked === false,
+    'A malformed .sys image is explicitly reviewed instead of being classified clean or blocked');
   const parsedPE = PE.parse(validPEFixture(), 0x400);
   ok(parsedPE.valid && parsedPE.architecture === 'x64' && parsedPE.sections[0].executable, 'Bounded PE parser reads valid executable headers and section metadata');
   ok(!PE.parse(Buffer.from('not a PE')).valid, 'PE parser rejects non-PE input without executing it');
