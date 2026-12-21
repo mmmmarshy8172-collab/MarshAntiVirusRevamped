@@ -50,7 +50,7 @@ function normalizeInventory(input, options = {}) {
     if (map.size >= limit) break;
   }
   const items = [...map.values()];
-  return { items, totalReported: rows.length, returned: items.length, rejected, truncated: rows.length > items.length };
+  return { items, totalReported: rows.length, returned: items.length, rejected, truncated: rows.length > limit };
 }
 
 function assess(driver, scan) {
