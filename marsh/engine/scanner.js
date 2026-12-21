@@ -323,7 +323,10 @@ if (
     }
   }
 
-  if (opt.mbKey) {
+  // MalwareBazaar is a user-triggered reputation lookup, never an automatic
+  // side effect of bulk, real-time, archive, or startup scanning. This avoids
+  // turning a local scan into high-volume third-party API traffic.
+  if (opt.mbKey && opt.mbLookup === true) {
     result.malwareBazaar = await malwareBazaar(result.sha256, opt.mbKey);
 
     if (result.malwareBazaar?.known) {
