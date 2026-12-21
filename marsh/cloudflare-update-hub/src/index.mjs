@@ -170,8 +170,13 @@ async function proxyDefinitions(env) {
         'X-Marsh-Feed-Proxy': 'definitions'
       }
     });
-  } catch {
-    return response('Could not reach the configured definition origin', 502, { 'Cache-Control': 'no-store' });
+  } catch (error) {
+    console.error('Definition proxy fetch failed:', error?.name, error?.message);
+    return response(
+      `Definition fetch failed: ${String(error?.message || error).slice(0, 180)}`,
+      502,
+      { 'Cache-Control': 'no-store' }
+    );
   }
 }
 
