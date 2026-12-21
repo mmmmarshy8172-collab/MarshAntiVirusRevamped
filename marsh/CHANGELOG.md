@@ -3,6 +3,10 @@
 - Expanded the read-only Protection-page assessment to include Windows version, Secure Boot, TPM, VBS, Credential Guard, HVCI, kernel-mode stack protection, Secure Launch, SMM firmware measurement, hypervisor-enforced paging translation, vulnerable-driver blocklist policy, Defender real-time/behavior/network/PUA/cloud/Tamper Protection, Attack Surface Reduction rule modes, and Controlled Folder Access.
 - Removed an unsafe inference that HVCI being active proves the separate vulnerable-driver blocklist policy is enabled; missing policy evidence remains unknown.
 - Unknown or unavailable Windows evidence remains explicitly unknown; the assessment does not change Windows security settings.
+- Added a read-only Windows driver inventory for registered system-driver services, cross-referenced with Plug-and-Play provider, signer, package, and version metadata.
+- Driver images are SHA-256 hashed within configured size limits, structurally inspected with bounded PE parsing, and checked with Windows catalog-aware Authenticode status. Signed/allowlisted drivers are still inspected.
+- Unsigned, unfamiliar, old, incomplete, or heuristic-flagged drivers are review states only. The driver audit never blocks, stops, disables, modifies, or quarantines installed drivers; incomplete hashes and unparsed images are not reported as clean.
+- Corrected the configured audit-mode classification regression in the Windows security posture tests.
 - The UI explicitly reports that Marsh's own minifilter, ELAM, and PPL components are not included or registered. No kernel driver is installed or loaded by this release.
 - Added a staged kernel-protection roadmap covering Microsoft minifilter altitude assignment, driver signing/certification, isolated VM testing, and ELAM/PPL prerequisites.
 - Aligned desktop, lockfile, browser extension, native service/client metadata, installer validation, and regression tests at 0.5.11.
