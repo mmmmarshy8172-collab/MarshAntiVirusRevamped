@@ -619,7 +619,7 @@ ok(postureMain.includes("H('security:posture', () => T.securityPosture())") &&
   postureHtml.includes('platformSecurityCard'),
   'Windows security posture is connected through the main process, restricted preload, and Protection UI');
 ok(postureRoutine.includes('Confirm-SecureBootUEFI') && postureRoutine.includes('Win32_DeviceGuard') &&
-  postureRoutine.includes('Get-MpComputerStatus') && !/Set-MpPreference|reg\\s+add|bcdedit/i.test(postureRoutine),
+  postureRoutine.includes('Get-MpComputerStatus') && !/Set-MpPreference|reg\s+add|bcdedit/i.test(postureRoutine),
   'Windows posture assessment reads platform controls without changing boot, Defender or registry settings');
 
 const nativeSource = fs.readFileSync(path.join(__dirname, '../native-service/src/service.cpp'), 'utf8');
