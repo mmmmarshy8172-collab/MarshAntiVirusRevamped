@@ -184,6 +184,8 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ]);
   ok(processAlerts.length === 1 && processAlerts[0].confidence === 'review-required' && !('commandLine' in processAlerts[0]), 'Process lineage scanner reports encoded PowerShell from Office without exposing full command lines');
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
+  const extensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
+  ok(extensionManifest.version === '0.5.3', 'Browser navigation fix ships as a new extension version for Chrome reload/update detection');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
   ok(extRules.length === 2 && extRules.every(rule => rule.action.type === 'block'), 'Browser extension creates domain blocking rules from validated names');
   ok(extRules.every(rule => rule.condition.requestDomains.length === 1 &&
@@ -427,6 +429,9 @@ ok(
   ok(fs.readFileSync(hosts, 'utf8').trim() === '127.0.0.1 localhost', 'Web shield removes only its own marked hosts entries');
   await assert.rejects(() => tools.webSet(true, list, hosts, ['different.example']), /does not match/);
   ok(true, 'Web shield refuses a local blocklist that differs from the active signed definitions');
+  ok(toolsSrc.includes('[System.IO.File]::Replace($source, $destination, $backup, $true)') &&
+    toolsSrc.includes('Windows could not safely replace the hosts file'),
+    'Windows hosts updates use ReplaceFile with a recoverable backup and a clear permission error');
   const tooManyDomains = Array.from({ length: tools.MAX_HOSTS_DOMAINS + 1 }, (_, index) => `d${index}.example`);
   await assert.rejects(() => tools.writeBlocklist(tooManyDomains, path.join(tmp, 'oversize-blocklist.txt')), /exceeds the/);
   ok(true, 'Web shield rejects oversized signed lists instead of silently truncating them');
