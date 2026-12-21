@@ -266,8 +266,12 @@ function postureLabel(value) {
     'configured-not-running': 'Configured, but not running',
     'not-configured': 'Not configured',
     'not-reported-running': 'Not reported as running',
-    'enabled-by-hvci': 'Enforced while Memory Integrity is running',
-    audit: 'Audit mode',
+    'audit': 'Audit mode',
+    'audit-configured-not-running': 'Audit mode configured, but not running',
+    block: 'Block mode',
+    warn: 'Warn mode',
+    basic: 'Basic cloud protection reporting',
+    advanced: 'Advanced cloud protection reporting',
     'block-disk-modification-only': 'Blocks disk modification only',
     'audit-disk-modification-only': 'Audit mode for disk modification',
     'not-included-in-this-build': 'Not included in this build',
@@ -283,6 +287,11 @@ function tpmLabel(tpm) {
   if (tpm.ready === 'disabled') return 'Present, but not ready';
   return 'Present; readiness could not be verified';
 }
+function asrSummary(asr) {
+  if (!asr || asr.state !== 'reported' || !asr.counts) return 'Could not verify';
+  const c = asr.counts;
+  return `${c.block} block, ${c.audit} audit, ${c.warn} warn, ${c.disabled} disabled, ${c.notConfigured} not configured`;
+}
 async function refreshPlatformSecurity() {
   const badge = $('#platformPostureBadge'), summary = $('#platformPostureSummary'), list = $('#platformPostureList');
   if (!badge || !summary || !list) return;
@@ -290,17 +299,27 @@ async function refreshPlatformSecurity() {
   list.replaceChildren();
   try {
     const report = await call('security:posture');
+    const os = report.operatingSystem;
+    const osLabel = os?.caption ? `${os.caption}${os.build ? ` (build ${os.build})` : ''}` : 'Could not verify';
     const rows = [
+      ['Windows version', osLabel],
       ['Secure Boot', postureLabel(report.secureBoot)],
       ['TPM', tpmLabel(report.tpm)],
       ['Virtualization-based security', postureLabel(report.vbs)],
+      ['Credential Guard', postureLabel(report.credentialGuard)],
       ['Memory Integrity (HVCI)', postureLabel(report.hvci)],
       ['Kernel-mode stack protection', postureLabel(report.kernelStackProtection)],
       ['Secure Launch', postureLabel(report.secureLaunch)],
       ['SMM firmware measurement', postureLabel(report.smmFirmwareMeasurement)],
-      ['Vulnerable-driver blocklist', postureLabel(report.vulnerableDriverBlocklist)],
+      ['Hypervisor-enforced paging translation', postureLabel(report.hypervisorEnforcedPagingTranslation)],
+      ['Vulnerable-driver blocklist policy', postureLabel(report.vulnerableDriverBlocklist)],
       ['Defender real-time protection', postureLabel(report.defender?.realtime)],
+      ['Defender behavior monitoring', postureLabel(report.defender?.behaviorMonitoring)],
+      ['Defender network protection', postureLabel(report.defender?.networkProtection)],
+      ['Potentially unwanted app protection', postureLabel(report.defender?.puaProtection)],
+      ['Defender cloud protection', postureLabel(report.defender?.cloudProtection)],
       ['Defender Tamper Protection', postureLabel(report.defender?.tamperProtection)],
+      ['Attack Surface Reduction rules', asrSummary(report.defender?.asr)],
       ['Controlled Folder Access', postureLabel(report.controlledFolderAccess)],
       ['Marsh file-system minifilter', postureLabel(report.marsh?.minifilter)],
       ['Marsh ELAM', postureLabel(report.marsh?.elam)],
