@@ -111,7 +111,7 @@ echo.
 echo SUCCESS. Installer created at:
 echo %CD%\dist\MarshAntiVirus-Setup-0.5.7.exe
 echo.
-echo NOTE: The native service and authenticated IPC client are included; install the service separately with:
+echo NOTE: The elevated NSIS installer now installs and verifies the native service automatically.
 echo       resources\native-service\install-service.bat (Run as administrator)
 echo NOTE: The native service currently offers read-only status and Authenticode verification.
 echo       File scanning and monitoring still run in the desktop process.
