@@ -1,4 +1,4 @@
-# MarshAntiVirus 0.5.6 — Dashboard Startup and Layout Repair
+# MarshAntiVirus 0.5.7 — Automatic Native Service Installation
 
 MarshAntiVirus is a supplemental Windows security application with a Liquid Glass desktop interface, a Node-based scanner, signed threat definitions, encrypted quarantine, and a first native Windows service foundation.
 
@@ -8,15 +8,19 @@ MarshAntiVirus is a supplemental Windows security application with a Liquid Glas
 
 See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) and [`cloudflare-update-hub/README.md`](cloudflare-update-hub/README.md) for the GitHub Releases-backed Cloudflare Worker. It proxies the existing signed-definition feed and can stream approved assets from the latest published GitHub Release in the private repository. No R2 bucket is required.
 
-**Important: MarshAntiVirus 0.5.6 does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.6, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
+**Important: MarshAntiVirus does not currently install desktop application updates automatically.** The Worker exposes release metadata and installer download routes, but the Electron application does not yet poll those routes, display an in-app update prompt, download an installer, or launch an update. Publishing a GitHub Release therefore makes the approved installer available through the Worker; it does not update an already-installed copy by itself. To update 0.5.6, a user must download the new Windows installer and run it manually. The machine-wide installer targets Program Files and its uninstall hook is designed to preserve the native service during an application update.
 
 The Windows CI workflow currently builds and uploads a temporary Actions artifact; it does not publish a GitHub Release automatically. A release must be published separately with reviewed assets attached. This source/build package is not itself a compiled Windows installer.
 
 The browser extension blocks domains in valid signed definitions. It does not yet perform full webpage phishing-content analysis. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
 
-## What's new in 0.5.6 and carried-forward features
+## What's new in 0.5.7 and carried-forward features
 
-- Updated Marsh Web Protection to extension version 0.5.6 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.6.zip` artifact. This ZIP is separate from the desktop installer.
+- The elevated per-machine NSIS setup now automatically invokes `native-service/install-service.ps1` after extracting the service binaries under protected Program Files resources. It registers the service as `NT AUTHORITY\\LocalService`, applies restrictive ACLs, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running at version 0.5.7.
+- If service installation or its authenticated health check fails, setup displays a warning and completes the desktop installation with the existing PowerShell Authenticode fallback available. The app UI reports the native service as disconnected rather than pretending it is active. The service is removed during a true app uninstall and preserved/reinstalled during an app update.
+- Updated the desktop app, browser extension, native service/client file metadata, and separate installer/extension artifact names to version 0.5.7.
+
+- Updated Marsh Web Protection to extension version 0.5.7 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.7.zip` artifact. This ZIP is separate from the desktop installer.
 
 - Fixed Electron 45+ `safeStorage.decryptStringAsync()` handling: the asynchronous API returns an object containing `result` and `shouldReEncrypt`, not a plain string.
 - Added a shared safeStorage adapter for API credentials and quarantine keys, including validation of decrypted 32-byte quarantine keys and persistence of rotated ciphertext.
@@ -72,7 +76,7 @@ Host the resulting bundle over HTTPS and configure its URL under Tools → Signe
 
 ## Install Marsh Web Protection in Chrome or Edge
 
-The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.6.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.6. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
+The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.6.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.7. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
 
 ## Build the Windows installer
 
@@ -83,22 +87,18 @@ The browser extension is packaged separately from the Windows installer. Downloa
 
 The first dependency install needs internet access. Keep the generated `package-lock.json` with your release source and use `npm ci` for later reproducible builds. A high/critical audit finding or registry failure stops the release build; do not bypass it for public distribution.
 
-## Install the native service
+## Native service installation during setup
 
-The NSIS installer installs MarshAntiVirus machine-wide under Program Files and requests elevation. It does **not** silently register the privileged Windows service. This is intentional: service installation requires a separate administrator decision. A guarded NSIS uninstaller hook stops and removes the service during a true uninstall, but deliberately preserves it during an application update.
+The 0.5.7 machine-wide NSIS installer requests administrator elevation and automatically runs the protected `resources\\native-service\\install-service.ps1` script after extracting the service binaries. It validates that the script and binaries are under the fixed Program Files resources directory, applies restrictive ACLs, registers or refreshes `MarshProtectionService` as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running with version 0.5.7.
 
-1. Install MarshAntiVirus normally.
-2. Open `%ProgramFiles%\MarshAntiVirus\resources\native-service` (the fixed machine-wide install directory).
-3. Right-click `install-service.bat` and choose **Run as administrator**. The script refuses to copy binaries from any other location.
-4. The script copies the two native executables to `%ProgramFiles%\MarshAntiVirus\Service`, applies read/execute-only access for LocalService and local users, registers the service as `NT AUTHORITY\LocalService`, configures restart recovery, starts it, and requires an authenticated status handshake before reporting success.
-5. Restart MarshAntiVirus and open Tools → Native protection service. The status should report the native service as running.
-6. Run `test-native-service.ps1` from an elevated PowerShell window to perform authenticated status and Authenticode smoke tests:
+If the service cannot start or fails its authenticated health check, setup displays a warning and completes the desktop installation. The existing scanner remains available and Authenticode uses its PowerShell fallback; the dashboard must continue to show the native service as disconnected. Check Windows Service Control Manager events before retrying the manual repair script:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\test-native-service.ps1
-```
+1. Open `%ProgramFiles%\\MarshAntiVirus\\resources\\native-service`.
+2. Right-click `install-service.bat` and choose **Run as administrator**.
+3. Restart MarshAntiVirus and refresh the Native protection service status.
 
-To remove only the service while keeping the desktop app, right-click `uninstall-service.bat` and run as administrator. A normal desktop-app uninstall removes the service automatically; application updates keep it installed. The desktop application can continue to run its existing supplemental scanner without the service; its Authenticode module will use the PowerShell fallback and the UI will report that the native service is unavailable.
+A normal desktop-app uninstall removes the service automatically. An application update preserves the service and refreshes its installed binaries. To remove only the service while keeping the app, run `uninstall-service.bat` as administrator.
+
 
 ## Native IPC security model
 
