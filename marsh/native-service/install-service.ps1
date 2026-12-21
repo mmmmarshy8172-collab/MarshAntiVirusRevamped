@@ -32,8 +32,8 @@ try {
             throw "Required native service file is missing: $file"
         }
         $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($sourceFile)
-        if ($version.FileVersion -notlike '0.5.9*' -or $version.ProductVersion -notlike '0.5.9*') {
-            throw "Refusing to install stale or mismatched $file (file=$($version.FileVersion), product=$($version.ProductVersion)); expected 0.5.9."
+        if ($version.FileVersion -notlike '0.5.10*' -or $version.ProductVersion -notlike '0.5.10*') {
+            throw "Refusing to install stale or mismatched $file (file=$($version.FileVersion), product=$($version.ProductVersion)); expected 0.5.10."
         }
     }
 
@@ -107,11 +107,11 @@ try {
     $statusText = ($statusOutput -join "`n").Trim()
     try { $status = $statusText | ConvertFrom-Json -ErrorAction Stop }
     catch { throw "The native service returned an invalid status response: $statusText" }
-    if (-not $status.ok -or $status.state -ne 'running' -or $status.version -ne '0.5.9') {
+    if (-not $status.ok -or $status.state -ne 'running' -or $status.version -ne '0.5.10') {
         throw "The authenticated native service health check failed or returned an unexpected version. Response: $statusText"
     }
 
-    Write-Output 'SUCCESS: Marsh Protection Service 0.5.9 is installed, running as LocalService, and passed its authenticated health check.'
+    Write-Output 'SUCCESS: Marsh Protection Service 0.5.10 is installed, running as LocalService, and passed its authenticated health check.'
     exit 0
 }
 catch {
