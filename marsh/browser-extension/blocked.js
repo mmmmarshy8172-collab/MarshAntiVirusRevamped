@@ -1,5 +1,9 @@
 'use strict';
-document.getElementById('back').addEventListener('click', () => {
+const backButton = document.getElementById('back');
+backButton.addEventListener('click', () => {
   if (history.length > 1) history.back();
-  else window.location.replace('chrome://newtab/');
+  else {
+    backButton.disabled = true;
+    backButton.textContent = 'No previous page to return to';
+  }
 });
