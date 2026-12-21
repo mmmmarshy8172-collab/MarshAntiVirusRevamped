@@ -512,11 +512,11 @@ ok(uiBridge.includes("button.disabled = true") && uiBridge.includes("b.disabled 
     ok(true, 'Camera/microphone access audit is explicitly unavailable off Windows');
   }
 
-  const toolsHtml = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+  const toolsDashboard = fs.readFileSync(path.join(__dirname, '../app/dashboard.js'), 'utf8');
   const toolsBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
-  ok(toolsHtml.includes('Email attachment scanner') && toolsBridge.includes("setTool('Email attachment scanner'"), 'Email attachment scanning has an actionable UI and local scanner handler');
-  ok(toolsHtml.includes('Camera & microphone privacy') && toolsBridge.includes("setTool('Camera & microphone privacy'"), 'Camera/microphone privacy audit has an actionable UI and Windows handlers');
-  ok(toolsHtml.includes('Windows VPN connections') && toolsBridge.includes("setTool('Windows VPN connections'"), 'Windows VPN profile management has an actionable UI and Windows handlers');
+  ok(toolsDashboard.includes('Email attachment scanner') && toolsBridge.includes("setTool('Email attachment scanner'"), 'Email attachment scanning has an actionable dashboard card and local scanner handler');
+  ok(toolsDashboard.includes('Camera & microphone privacy') && toolsBridge.includes("setTool('Camera & microphone privacy'"), 'Camera/microphone privacy audit has an actionable dashboard card and Windows handlers');
+  ok(toolsDashboard.includes('Windows VPN connections') && toolsBridge.includes("setTool('Windows VPN connections'"), 'Windows VPN profile management has an actionable dashboard card and Windows handlers');
   ok(!toolsBridge.includes('Not in this version') && !toolsHtml.includes('Not implemented in this build'), 'Former coming-soon protection switches are removed instead of presented as inactive controls');
   const preloadText = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
   const mainText = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
