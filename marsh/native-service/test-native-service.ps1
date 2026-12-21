@@ -17,7 +17,7 @@ $aclRaw = & (Join-Path $env:SystemRoot 'System32\sc.exe') sdshow 'MarshProtectio
 if ($LASTEXITCODE -ne 0) { throw 'Could not read Marsh service security descriptor.' }
 $sddl = $aclRaw | Where-Object { $_ -match '^\s*D:' } | Select-Object -First 1
 if ([string]::IsNullOrWhiteSpace($sddl)) { throw 'Marsh service DACL was not returned by SCM.' }
-$descriptor = New-Object System.Security.AccessControl.CommonSecurityDescriptor($false, $false, $sddl.Trim())
+$descriptor = [System.Security.AccessControl.CommonSecurityDescriptor]::new($false, $false, $sddl.Trim())
 $userAces = @($descriptor.DiscretionaryAcl | Where-Object { $_ -is [System.Security.AccessControl.CommonAce] -and $_.SecurityIdentifier.Value -eq 'S-1-5-11' -and $_.AceQualifier -eq [System.Security.AccessControl.AceQualifier]::AccessAllowed })
 if ($userAces.Count -ne 1) { throw 'Expected exactly one read-only Authenticated Users service ACE.' }
 $userMask = [int]$userAces[0].AccessMask
