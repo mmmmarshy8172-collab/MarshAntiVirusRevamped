@@ -60,9 +60,9 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
       return { pid: 1234, args };
     };
   }
-  const nativeStatusClient = NativeService.createNativeServiceClient({ platform: 'win32', clientPath: 'MarshProtectionClient.exe', execFileImpl: fakeExec('{"ok":true,"service":"MarshProtectionService","version":"0.5.6","state":"running","capabilities":["named-pipe","winverifytrust-authenticode","read-only-ipc"]}') });
+  const nativeStatusClient = NativeService.createNativeServiceClient({ platform: 'win32', clientPath: 'MarshProtectionClient.exe', execFileImpl: fakeExec('{"ok":true,"service":"MarshProtectionService","version":"0.5.7","state":"running","capabilities":["named-pipe","winverifytrust-authenticode","read-only-ipc"]}') });
   const nativeStatus = await nativeStatusClient.status();
-  ok(nativeStatus.available && nativeStatus.running && nativeStatus.version === '0.5.6', 'Native service client parses and validates the SCM-authenticated service handshake');
+  ok(nativeStatus.available && nativeStatus.running && nativeStatus.version === '0.5.7', 'Native service client parses and validates the SCM-authenticated service handshake');
   const nativeVerifyClient = NativeService.createNativeServiceClient({ platform: 'win32', clientPath: 'MarshProtectionClient.exe', execFileImpl: fakeExec('{"ok":true,"status":"Valid","thumbprint":"ab cd 12","subject":"Marsh Test Publisher","trustStatus":0,"method":"WinVerifyTrust","revocationPolicy":"cached-chain-excluding-root"}') });
   const nativeVerification = await nativeVerifyClient.verifyAuthenticode(nativeFile);
   ok(nativeVerification.available && nativeVerification.status === 'Valid' && nativeVerification.thumbprint === 'ABCD12' && nativeVerification.verificationMethod === 'WinVerifyTrust', 'Native Authenticode response is normalized without treating a valid signature as a publisher allowlist match');
@@ -185,7 +185,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(processAlerts.length === 1 && processAlerts[0].confidence === 'review-required' && !('commandLine' in processAlerts[0]), 'Process lineage scanner reports encoded PowerShell from Office without exposing full command lines');
   ok(ProcessSignals.analyze([{ pid: 20, parentPid: 4, name: 'powershell.exe', commandLine: 'powershell.exe -File maintenance.ps1' }]).length === 0, 'Benign standalone PowerShell is not flagged by process-lineage heuristics');
   const navigationExtensionManifest = JSON.parse(fs.readFileSync(path.join(__dirname, '../browser-extension/manifest.json'), 'utf8'));
-  ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.6', 'Browser extension version matches the desktop package release version 0.5.6');
+  ok(navigationExtensionManifest.version === require('../package.json').version && navigationExtensionManifest.version === '0.5.7', 'Browser extension version matches the desktop package release version 0.5.7');
   ok(MarshRules.normalizeDomains(['Example.COM.'])[0] === 'example.com', 'Browser extension normalizes valid trailing-dot domains like the desktop verifier');
   ok(MarshRules.normalizeThumbprints(['aa '.repeat(20)])[0] === 'AA'.repeat(20), 'Browser extension normalizes certificate thumbprints consistently');
   const extRules = MarshRules.makeRules(['malware.example', 'phishing.test']);
@@ -469,7 +469,7 @@ ok(
 const uiHtml = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
 const uiBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-ok(pkg.version === '0.5.6', 'Release package uses version 0.5.6');
+ok(pkg.version === '0.5.7', 'Release package uses version 0.5.7');
 ok(pkg.devDependencies['electron-builder'] === '27.0.0-alpha.18' && pkg.overrides['electron-winstaller'] === '5.4.4' && pkg.overrides['@electron/rebuild']['node-gyp'] === '^13.2.0', 'Build toolchain uses the patched prerelease dependency set');
 ok(Array.isArray(pkg.build.fileOptions.files) && Array.isArray(pkg.build.fileOptions.extraResources) && !Object.hasOwn(pkg.build, 'files') && !Object.hasOwn(pkg.build, 'extraResources'), 'Electron Builder v27 fileOptions migration is complete');
 ok(pkg.scripts.audit.includes('--audit-level=moderate'), 'Dependency audit gate blocks moderate and higher advisories');
@@ -559,11 +559,15 @@ ok(nativeClientSource.includes('status.dwProcessId != serverPid') && nativeClien
 ok(nativeCmake.includes('cxx_std_17') && nativeCmake.includes('/W4 /WX') && nativeCmake.includes('Wintrust'), 'Native service build uses C++17, warnings-as-errors and explicit Windows trust libraries');
 ok(nativeCmake.includes('target_link_libraries(MarshProtectionService PRIVATE Advapi32 Crypt32 Wintrust)') && !nativeCmake.includes('Softpub') && nativeSource.includes('#include <softpub.h>') && !nativeSource.includes('Softpub.lib'), 'WinVerifyTrust links only Wintrust.lib while retaining the Softpub.h definitions header');
 ok(nativePreload.includes("'native-service:status'") && nativeMain.includes("H('native-service:status'") && nativeClient.includes('--status') && nativeClientSource.includes('MAV1 STATUS'), 'Native service status is connected through an explicitly allowlisted Electron IPC route');
-ok(fs.existsSync(path.join(__dirname, '../native-service/install-service.bat')) && fs.existsSync(path.join(__dirname, '../native-service/uninstall-service.bat')) && fs.existsSync(path.join(__dirname, '../native-service/test-native-service.ps1')), 'Native service install, uninstall and Windows smoke-test scripts are packaged');
+ok(fs.existsSync(path.join(__dirname, '../native-service/install-service.bat')) && fs.existsSync(path.join(__dirname, '../native-service/install-service.ps1')) && fs.existsSync(path.join(__dirname, '../native-service/uninstall-service.bat')) && fs.existsSync(path.join(__dirname, '../native-service/test-native-service.ps1')), 'Native service install, uninstall and Windows smoke-test scripts are packaged');
 const installScript = fs.readFileSync(path.join(__dirname, '../native-service/install-service.bat'), 'utf8');
 const uninstallScript = fs.readFileSync(path.join(__dirname, '../native-service/uninstall-service.bat'), 'utf8');
 const uninstallerHook = fs.readFileSync(path.join(__dirname, '../build/installer.nsh'), 'utf8');
 const removeServiceScript = fs.readFileSync(path.join(__dirname, '../native-service/remove-service.ps1'), 'utf8');
+const installServiceScript = fs.readFileSync(path.join(__dirname, '../native-service/install-service.ps1'), 'utf8');
+ok(installServiceScript.includes('EXPECTED_SOURCE') && installServiceScript.includes('MarshProtectionService') && installServiceScript.includes('NT AUTHORITY\\LocalService') && installServiceScript.includes('--status') && installServiceScript.includes("$status.version -ne '0.5.7'"), 'Installer service script restricts binaries to Program Files and requires an authenticated 0.5.7 LocalService health check');
+ok(uninstallerHook.includes('customInstall') && uninstallerHook.includes('install-service.ps1') && uninstallerHook.includes('ExecWait') && uninstallerHook.includes('$INSTDIR\\\\resources\\\\native-service'), 'NSIS setup invokes the elevated native service installer after extracting protected resources');
+
 ok(installScript.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resources\\native-service') && installScript.includes('MAV_CLIENT') && installScript.includes('--status') && installScript.includes('SERVICE_DELETED'), 'Elevated native service installation is restricted to protected Program Files binaries and requires an authenticated health handshake');
 ok(uninstallScript.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resources\\native-service') && uninstallScript.includes('remove-service.ps1') && removeServiceScript.includes('ServiceControllerStatus]::Stopped') && removeServiceScript.includes('Remove-Item'), 'Native service removal is restricted to the installed Program Files scripts and waits for a clean stop');
 ok(uninstallerHook.includes('customUnInstall') && uninstallerHook.includes('isUpdated') && uninstallerHook.includes('remove-service.ps1') && removeServiceScript.includes('Stop') && removeServiceScript.includes('Remove-Item') && removeServiceScript.toLowerCase().includes('expectedsource') && removeServiceScript.includes('WindowsBuiltInRole]::Administrator'), 'Machine-wide app uninstaller removes the native service on uninstall but preserves it during an app update');
