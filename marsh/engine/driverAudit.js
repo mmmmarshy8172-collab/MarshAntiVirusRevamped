@@ -10,6 +10,20 @@ function text(value, limit = MAX_TEXT) {
   return value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, limit);
 }
 
+function stringList(value, limit = 8) {
+  const rows = Array.isArray(value) ? value : value === null || value === undefined || value === '' ? [] : [value];
+  const seen = new Set();
+  const result = [];
+  for (const item of rows) {
+    const normalized = text(item, 256);
+    if (!normalized || seen.has(normalized.toLowerCase())) continue;
+    seen.add(normalized.toLowerCase());
+    result.push(normalized);
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
 function windowsDriverPath(value) {
   const raw = text(value, 4096).replace(/^"|"$/g, '').trim();
   // Driver inventory accepts local drive paths only. Device/UNC paths are
@@ -38,7 +52,12 @@ function normalizeInventory(input, options = {}) {
       startMode: text(raw.startMode || raw.StartMode, 40) || 'Unknown',
       serviceType: text(raw.serviceType || raw.ServiceType, 80),
       provider: text(raw.provider || raw.DriverProviderName || raw.Manufacturer, 256),
+      providers: stringList(raw.providers || raw.provider || raw.DriverProviderName || raw.Manufacturer),
       signer: text(raw.signer || raw.Signer, 512),
+      signers: stringList(raw.signers || raw.signer || raw.Signer, 8),
+      metadataAmbiguous: raw.metadataAmbiguous === true ||
+        stringList(raw.providers || raw.provider || raw.DriverProviderName || raw.Manufacturer).length > 1 ||
+        stringList(raw.signers || raw.signer || raw.Signer, 8).length > 1,
       version: text(raw.version || raw.DriverVersion, 80),
       driverDate: text(raw.driverDate || raw.DriverDate, 80),
       infName: text(raw.infName || raw.InfName, 128),
@@ -98,6 +117,9 @@ function assess(driver, scan) {
     signatureStatus,
     signerSubject: text(scan?.authenticode?.subject, 512),
     signatureMethod: text(scan?.authenticode?.verificationMethod, 120),
+    providers: stringList(driver.providers || driver.provider),
+    signers: stringList(driver.signers || driver.signer, 8),
+    metadataAmbiguous: !!driver.metadataAmbiguous,
     marshPublisherAllowlisted: !!scan?.authenticode?.trusted,
     score: heuristicScore,
     reasons: Array.isArray(scan?.reasons) ? scan.reasons.filter(x => typeof x === 'string').slice(0, 12).map(x => text(x, 400)) : [],
