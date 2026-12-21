@@ -207,6 +207,13 @@ main{min-width:0;padding:2px 2px 24px}
     <div class="row"><button class="btn sm" id="platformPostureRefresh">Refresh security assessment</button></div>
     <p class="muted" style="margin-top:10px">This is a read-only configuration snapshot, not a malware scan or proof of kernel integrity. Marsh's own minifilter driver and ELAM/PPL integration are not included in this build.</p>
   </div>
+  <div class="g card mt" id="driverAuditCard">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Windows driver inspection</h2><span class="pill wr" id="driverAuditBadge">Not scanned</span></div>
+    <p id="driverAuditSummary" style="margin-top:10px">Inspect registered Windows driver images, including signature and publisher evidence, SHA-256 hashes, and bounded PE indicators. This check is read-only.</p>
+    <div class="row"><button class="btn sm" id="driverAuditRefresh">Inspect Windows drivers</button></div>
+    <div class="list" id="driverAuditList"></div>
+    <p class="muted" style="margin-top:10px">Marsh will not block, stop, disable, modify, or quarantine a driver based on unfamiliarity, age, missing signatures, or heuristic warnings. Signature validity is evidence of publisher/integrity, not proof that the driver is safe.</p>
+  </div>
   <div class="g card mt"><div class="list" id="shields"></div></div>
 </section>
 
