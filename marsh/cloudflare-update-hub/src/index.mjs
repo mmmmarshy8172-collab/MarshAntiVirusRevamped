@@ -20,28 +20,22 @@ function response(body, status, extra = {}) {
 function safeFilename(pathname) {
   let value;
   try { value = decodeURIComponent(pathname); } catch { return null; }
-  if (!value || value.includes('/') || value.includes('\\') || value.includes('\\0') || value === '.' || value === '..') return null;
+  if (!value || value.includes('/') || value.includes('\\') || value.includes('\0') || value === '.' || value === '..') return null;
   return value;
 }
 
-function allowedAssetName(filename) {
-  return filename === 'latest.yml' ||
-    /^MarshAntiVirus-[A-Za-z0-9._-]+\\.(?:zip|exe|blockmap|yml|yaml)$/i.test(filename);
-}
-
 function assetRoute(pathname) {
-  const match = pathname.match(/^\\/(source|browser|releases)\\/(.+)$/);
+  const match = pathname.match(/^\/(source|browser|releases)\/(.+)$/);
   if (!match) return null;
   const folder = match[1];
   const filename = safeFilename(match[2]);
-  if (!filename || !allowedAssetName(filename)) return null;
-  if ((folder === 'source' || folder === 'browser') &&
-      (!filename.toLowerCase().endsWith('.zip') || !filename.startsWith('MarshAntiVirus-'))) return null;
+  if (!filename || !/^MarshAntiVirus-[A-Za-z0-9._-]+\.(?:zip|exe|blockmap|yml|yaml)$/i.test(filename)) return null;
+  if ((folder === 'source' || folder === 'browser') && !filename.toLowerCase().endsWith('.zip')) return null;
   return { folder, filename };
 }
 
 function attachmentName(filename) {
-  return filename.replace(/[\\r\\n"\\\\]/g, '_');
+  return filename.replace(/[\r\n"\\]/g, '_');
 }
 
 function githubConfig(env) {
@@ -86,7 +80,7 @@ async function latestRelease(env) {
 
 function metadataFor(release, origin) {
   const assets = release.assets
-    .filter(asset => typeof asset.name === 'string' && allowedAssetName(asset.name))
+    .filter(asset => typeof asset.name === 'string' && /^MarshAntiVirus-[A-Za-z0-9._-]+\.(?:zip|exe|blockmap|yml|yaml)$/i.test(asset.name))
     .map(asset => ({
       name: asset.name,
       size: Number(asset.size) || 0,
@@ -103,8 +97,8 @@ function metadataFor(release, origin) {
     publishedAt: release.published_at || null,
     prerelease: !!release.prerelease,
     assets,
-    sourceDownloadUrl: assets.find(asset => /source.*\\.zip$/i.test(asset.name))?.downloadUrl || null,
-    installerDownloadUrl: assets.find(asset => /setup.*\\.exe$/i.test(asset.name))?.downloadUrl || null,
+    sourceDownloadUrl: assets.find(asset => /source.*\.zip$/i.test(asset.name))?.downloadUrl || null,
+    installerDownloadUrl: assets.find(asset => /setup.*\.exe$/i.test(asset.name))?.downloadUrl || null,
     releaseNotesUrl: typeof release.html_url === 'string' ? release.html_url : null
   };
 }
@@ -136,8 +130,7 @@ async function downloadReleaseAsset(asset, token) {
   const location = first.headers.get('location');
   let target;
   try { target = new URL(location); } catch { throw Object.assign(new Error('GitHub asset redirect is invalid.'), { status: 502 }); }
-  if (target.protocol !== 'https:' ||
-      !['release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(target.hostname)) {
+  if (target.protocol !== 'https:' || !(target.hostname === 'github.com' || target.hostname.endsWith('.githubusercontent.com'))) {
     throw Object.assign(new Error('GitHub asset redirect target was not an approved HTTPS host.'), { status: 502 });
   }
 
@@ -165,7 +158,7 @@ async function proxyDefinitions(env) {
     });
     if (!upstream.ok) return response(`Definition origin returned HTTP ${upstream.status}`, 502, { 'Cache-Control': 'no-store' });
     const upstreamType = upstream.headers.get('content-type') || '';
-    if (!/^application\\/json(?:\\s*;|$)/i.test(upstreamType)) {
+    if (!/^application\/json(?:\s*;|$)/i.test(upstreamType)) {
       return response('Definition origin did not return application/json', 502, { 'Cache-Control': 'no-store' });
     }
     return new Response(upstream.body, {
@@ -193,7 +186,7 @@ export default {
     try {
       if (url.pathname === '/metadata/latest.json') {
         const { release } = await latestRelease(env);
-        return response(JSON.stringify(metadataFor(release, url.origin), null, 2) + '\\n', 200, {
+        return response(JSON.stringify(metadataFor(release, url.origin), null, 2) + '\n', 200, {
           'Content-Type': 'application/json; charset=utf-8',
           'Cache-Control': 'no-store, max-age=0'
         });
