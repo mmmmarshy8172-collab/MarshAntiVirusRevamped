@@ -42,6 +42,9 @@ assert.strictEqual(mismatchedLink.risk, 'review', 'a URL-like link label pointin
 assert(mismatchedLink.findings.some(x => /displays one website address/.test(x)));
 const matchingLink = Inspector.analyze({ pageUrl: 'https://shop.example.test/', links: [{ text: 'https://shop.example.test/account', href: 'https://shop.example.test/account' }], scripts: [], forms: [], frames: [] });
 assert.strictEqual(matchingLink.risk, 'low', 'matching visible link destinations are not flagged');
+const siblingSubdomainLink = Inspector.analyze({ pageUrl: 'https://news.example.test/', links: [{ text: 'https://www.example.test/account', href: 'https://shop.example.test/account' }], scripts: [], forms: [], frames: [] });
+assert.strictEqual(siblingSubdomainLink.risk, 'low', 'different subdomains of the same registered site are not treated as deceptive links');
+
 
 assert.strictEqual(Inspector.MAX_SCRIPT_CHARS, 1024 * 1024);
 console.log('Browser page-inspector tests passed (synthetic snapshots only).');
