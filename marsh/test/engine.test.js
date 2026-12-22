@@ -473,7 +473,7 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(!!nestedFinding && nestedFinding.file === archivePath &&
     nestedFinding.displayFile.includes('nested.zip :: payload.bin') &&
     nestedFinding.sha256 === expectedArchiveHash &&
-    nestedFinding.matchedContentSha256 === knownHash &&
+    nestedFinding.matchedContentSha256 === archivePayloadHash &&
     scanner.shouldAutoQuarantine(nestedFinding),
     'Nested ZIP signature matches retain the inner-member hash but use the verified outer-container hash for safe quarantine');
   ok(nestedScan.archiveEntriesInspected >= 2, 'Nested ZIP entries are recursively inspected without extraction');
