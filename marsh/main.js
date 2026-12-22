@@ -98,6 +98,7 @@ async function shield(id, on) {
         store.get().stats.files++;
         store.save();
 
+        if (r && r.hashSkipped) evt('warn', 'File inspection incomplete', `${p}: ${r.hashSkipReason || 'Full SHA-256 inspection was not completed.'}`);
         if (r && r.score >= 40) await handle(r, true);
       }, p => sc.isAppPath(p) || RT.isCanaryPath(p), status => {
         const coverage = JSON.stringify(status.volumes);
@@ -155,7 +156,7 @@ async function shield(id, on) {
 
         for (const r of out.threats) await handle(r, true);
 
-        evt('info', 'USB scan finished', `${out.scanned} files inspected, ${out.threats.length} findings, ${out.errors} read errors`, true);
+        evt(out.incomplete || out.errors ? 'warn' : 'info', 'USB scan finished', `${out.scanned} files inspected, ${out.threats.length} findings, ${out.incomplete} incomplete inspections, ${out.errors} read errors`, true);
       };
 
       runUsbScan().catch(error => evt('warn', 'USB scan failed', `${drive}: ${error.message}`, true));
@@ -474,18 +475,18 @@ H('attachments:scan', async files => {
       });
     }
 
-    evt(threats.length ? 'warn' : 'ok', 'Email attachment scan finished', `${out.scanned} attachments inspected; ${threats.length} findings; ${out.errors} read errors`);
+    evt(threats.length || out.incomplete || out.errors ? 'warn' : 'ok', 'Email attachment scan finished',
+      `${out.scanned} attachments inspected; ${threats.length} findings; ${out.incomplete} incomplete inspections; ${out.errors} read errors`);
 
     return {
       scanned: out.scanned,
+      incomplete: out.incomplete,
+      incompleteFiles: out.incompleteFiles,
       errors: out.errors,
+      incomplete: out.incomplete,
+      incompleteFiles: out.incompleteFiles,
       cancelled: out.cancelled,
       ms: out.ms,
-      volumes: volumeInventory ? volumeInventory.volumes.map(volume => ({
-        deviceId: volume.deviceId, driveType: volume.driveType,
-        fileSystem: volume.fileSystem, size: volume.size, freeSpace: volume.freeSpace,
-        scanRoot: volume.root
-      })) : [],
       threats
     };
   } finally {
@@ -589,9 +590,9 @@ H('scan:start', async (mode, target) => {
     }
 
     evt(
-      threats.length ? 'warn' : 'ok',
+      threats.length || out.incomplete || out.errors ? 'warn' : 'ok',
       out.cancelled ? 'Scan cancelled' : 'Scan finished',
-      `${mode}: ${out.scanned} files, ${threats.length} findings`
+      `${mode}: ${out.scanned} files, ${threats.length} findings, ${out.incomplete} incomplete inspections, ${out.errors} read errors`
     );
 
     return {
