@@ -1001,5 +1001,13 @@ ok(currentInstallDocs.includes('MarshAntiVirus-Web-Protection-0.5.11.zip') &&
   !currentBridgeDocs.includes('The 0.5.7 installer attempts to install it automatically.'),
   'Current installer and extension guidance uses the actual 0.5.11 package version');
 
+const monitorHealthBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(monitorHealthBridge.includes('const realtimeIssue = realtimeEnabled &&') &&
+  monitorHealthBridge.includes('rtCoverage < rtVolumes.length') &&
+  monitorHealthBridge.includes('const ransomwareIssue = ransomEnabled &&') &&
+  monitorHealthBridge.includes('ransomWatching < ransomCanaries') &&
+  monitorHealthBridge.includes("$('#heroTitle').textContent = attention ? 'Protection needs attention'"),
+  'Protection hero reports attention when real-time or ransomware watcher coverage is missing or degraded');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });

@@ -130,15 +130,18 @@ M.on('event', e => { refresh(); window.drawQ(); toast(e.title); refreshRealtimeD
 
 /* ---- shields ---- */
 const SID = ['realtime', 'web', 'ransom', 'usb', 'heur'];
+let lastRealtimeStatus = null, lastRansomStatus = null;
 async function refreshRealtimeDetails() {
   const small = $('#shields .item')[0]?.querySelector('small');
   if (!small) return;
   try {
     const status = await call('realtime:status');
+    lastRealtimeStatus = status;
     const volumes = Array.isArray(status.volumes) ? status.volumes : [];
     const enabled = Array.isArray(shields) && !!shields[0]?.[3];
     if (!enabled) {
       small.textContent = 'Off. No Marsh real-time file observation is active; keep Windows Defender real-time protection enabled.';
+      window.health?.();
       return;
     }
     const watching = Number(status.coverage || 0);
@@ -147,8 +150,11 @@ async function refreshRealtimeDetails() {
       ' drive roots watched; ' + Number(status.inspected || 0).toLocaleString() +
       ' files inspected; ' + Number(status.dropped || 0).toLocaleString() +
       ' events dropped; ' + failed + ' watcher(s) unavailable. Not pre-execution protection.';
+    window.health?.();
   } catch (error) {
+    lastRealtimeStatus = null;
     small.textContent = 'Monitoring status unavailable. Coverage is not guaranteed; keep Windows Defender real-time protection enabled.';
+    window.health?.();
   }
 }
 
@@ -157,26 +163,55 @@ async function refreshRansomDetails() {
   if (!small) return;
   try {
     const status = await call('ransom:status');
+    lastRansomStatus = status;
     const enabled = Array.isArray(shields) && !!shields[2]?.[3];
     if (!enabled) {
       small.textContent = 'Off. No Marsh canary monitoring is active; keep Windows ransomware protection enabled.';
+      window.health?.();
       return;
     }
     small.textContent = Number(status.watching || 0) + ' of ' + Number(status.canaries || 0) +
       ' canary folder watcher(s) active; ' + Number(status.failed || 0) +
       ' watcher(s) failed. Canary alerts only; no guaranteed prevention or rollback.';
+    window.health?.();
   } catch {
+    lastRansomStatus = null;
     small.textContent = 'Canary monitoring status unavailable. Keep Windows ransomware protection enabled.';
+    window.health?.();
   }
 }
 
 window.health = function () {
   const live = shields.filter(s => !s.na), off = live.filter(s => !s[3]).length, on = live.length - off;
-  const allSwitchesOn = live.length > 0 && off === 0;
-  $('#heroTitle').textContent = off ? 'Protection needs attention' : 'Supplemental protection active';
-  $('#heroSub').textContent = `${on}/${live.length} supplemental controls are switched on. Marsh makes best-effort observations of discovered fixed and removable local-volume roots while the app is running; coverage may be incomplete. It does not block every file before execution or guarantee ransomware rollback. Keep Microsoft Defender enabled.`;
+  const realtimeEnabled = !!shields[0]?.[3];
+  const ransomEnabled = !!shields[2]?.[3];
+  const rtVolumes = Array.isArray(lastRealtimeStatus?.volumes) ? lastRealtimeStatus.volumes : [];
+  const rtCoverage = Number(lastRealtimeStatus?.coverage || 0);
+  const realtimeIssue = realtimeEnabled && (
+    !lastRealtimeStatus || rtVolumes.length === 0 ||
+    rtCoverage < rtVolumes.length ||
+    Number(lastRealtimeStatus.failed || 0) > 0 ||
+    Number(lastRealtimeStatus.dropped || 0) > 0
+  );
+  const ransomWatching = Number(lastRansomStatus?.watching || 0);
+  const ransomCanaries = Number(lastRansomStatus?.canaries || 0);
+  const ransomwareIssue = ransomEnabled && (
+    !lastRansomStatus || ransomCanaries === 0 ||
+    ransomWatching < ransomCanaries ||
+    Number(lastRansomStatus.failed || 0) > 0
+  );
+  const attention = off > 0 || realtimeIssue || ransomwareIssue;
+  const allSwitchesOn = live.length > 0 && !attention;
+  const problems = [];
+  if (off > 0) problems.push(off + ' control(s) switched off');
+  if (realtimeIssue) problems.push('real-time watcher coverage needs attention');
+  if (ransomwareIssue) problems.push('ransomware canary coverage needs attention');
+  $('#heroTitle').textContent = attention ? 'Protection needs attention' : 'Supplemental protection active';
+  $('#heroSub').textContent = `${on}/${live.length} supplemental controls are switched on.` +
+    (problems.length ? ' ' + problems.join('; ') + '. ' : ' Live watcher status is currently available. ') +
+    'Marsh uses best-effort user-mode monitoring, not complete pre-execution interception or guaranteed ransomware rollback. Keep Microsoft Defender enabled.';
   $('#ringIc').innerHTML = '<img class="hero-emblem" src="../assets/shield-mark.png" alt="Marsh shield">'; $('#ringIc').style.color = allSwitchesOn ? 'var(--mint)' : 'var(--warn)';
-  if (!tm) $('#ring').style.strokeDashoffset = live.length ? 440 * off / live.length * .8 : 440;
+  if (!tm) $('#ring').style.strokeDashoffset = live.length ? 440 * Math.min(1, (off + (realtimeIssue ? 1 : 0) + (ransomwareIssue ? 1 : 0)) / live.length) * .8 : 440;
 };
 (async () => {
   let st = {}; try { st = await call('shield:get'); } catch (e) { fail(e); }
