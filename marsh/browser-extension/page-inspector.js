@@ -110,7 +110,7 @@
       try {
         const shownHost = new URL(/^https?:\/\//i.test(label) ? label : 'https://' + label).hostname.toLowerCase().replace(/^www\./, '');
         const actualHost = new URL(destination, pageUrl).hostname.toLowerCase().replace(/^www\./, '');
-        if (shownHost && actualHost && shownHost !== actualHost) {
+        if (shownHost && actualHost && registeredDomain(shownHost) !== registeredDomain(actualHost)) {
           add(35, 'A link displays one website address but directs the visitor to a different host.', 'link');
           break;
         }
