@@ -17,6 +17,10 @@ assert.strictEqual(singleCategoryScript.risk, 'high', 'one evidence category mus
 const typoUrl = Inspector.analyze({ pageUrl: 'https://paypa1.com/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(typoUrl.risk, 'review', 'a one-character brand-domain lookalike should trigger review, not automatic blocking');
 assert(typoUrl.findings.some(x => /Possible impersonation of paypal/.test(x)));
+const zeroSubstitutionUrl = Inspector.analyze({ pageUrl: 'https://g00gle.com/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(zeroSubstitutionUrl.risk, 'review', 'zero-for-letter substitutions in a brand lookalike should trigger review');
+assert(zeroSubstitutionUrl.findings.some(x => /Possible impersonation of google/.test(x)));
+
 const transposedTypoUrl = Inspector.analyze({ pageUrl: 'https://payapl.com/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(transposedTypoUrl.risk, 'review', 'adjacent transposition of a brand name should trigger review');
 assert(transposedTypoUrl.findings.some(x => /Possible impersonation of paypal/.test(x)));
