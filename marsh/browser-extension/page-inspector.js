@@ -103,13 +103,23 @@
     const typo = typoDomainFinding(pageUrl);
     if (typo) add(45, typo.reason + ' Possible impersonation of ' + typo.brand + '.', 'url');
 
+    const checkedLinkHosts = new Set();
     for (const link of links) {
       const label = safeText(link && link.text, 300).trim();
       const destination = safeText(link && link.href, 2048);
-      if (!label || !destination || !/^(?:https?:\/\/)?(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s]*)?$/i.test(label)) continue;
+      if (!destination) continue;
       try {
+        const parsedDestination = new URL(destination, pageUrl);
+        const actualHost = parsedDestination.hostname.toLowerCase().replace(/^www\./, '');
+        if (actualHost && !checkedLinkHosts.has(actualHost)) {
+          checkedLinkHosts.add(actualHost);
+          const destinationTypo = typoDomainFinding(parsedDestination.href);
+          if (destinationTypo) {
+            add(45, 'A page link points to a domain that resembles ' + destinationTypo.brand + '.', 'url');
+          }
+        }
+        if (!label || !/^(?:https?:\/\/)?(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s]*)?$/i.test(label)) continue;
         const shownHost = new URL(/^https?:\/\//i.test(label) ? label : 'https://' + label).hostname.toLowerCase().replace(/^www\./, '');
-        const actualHost = new URL(destination, pageUrl).hostname.toLowerCase().replace(/^www\./, '');
         if (shownHost && actualHost && registeredDomain(shownHost) !== registeredDomain(actualHost)) {
           add(35, 'A link displays one website address but directs the visitor to a different host.', 'link');
           break;
