@@ -29,7 +29,7 @@ const officialBrand = Inspector.analyze({ pageUrl: 'https://login.paypal.com/', 
 assert.strictEqual(officialBrand.risk, 'low', 'official brand subdomains should not be flagged');
 const idnPage = Inspector.analyze({ pageUrl: 'https://xn--bcher-kva.de/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(idnPage.risk, 'review', 'punycode hostnames receive a review warning rather than being silently trusted');
-assert(idnPage.findings.some(x => /internationalized \\(punycode\\) hostname/.test(x)));
+assert(idnPage.findings.some(x => /internationalized \(punycode\) hostname/.test(x)));
 const idnLink = Inspector.analyze({ pageUrl: 'https://news.example.test/', links: [{ text: 'Visit account', href: 'https://xn--bcher-kva.de/login' }], scripts: [], forms: [], frames: [] });
 assert.strictEqual(idnLink.risk, 'review', 'punycode links receive a warning even with a generic visible label');
 
