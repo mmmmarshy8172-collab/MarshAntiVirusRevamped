@@ -230,8 +230,10 @@ window.health = function () {
           if (!approved) { s[3] = 0; sws[i].forEach(x => x.setAttribute('aria-checked', 'false')); health(); return; }
         }
         await call('shield:set', id, v);
+        s[3] = v ? 1 : 0;
         if (id === 'realtime') await refreshRealtimeDetails();
         if (id === 'ransom') await refreshRansomDetails();
+        window.health();
       } catch (e) { fail(e); s[3] = v ? 0 : 1; sws[i].forEach(x => x.setAttribute('aria-checked', !v)); health(); }
     }));
   });
