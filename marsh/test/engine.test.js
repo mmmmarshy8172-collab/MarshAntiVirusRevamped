@@ -977,6 +977,12 @@ ok(ransomwareStatusMain.includes("H('ransom:status', () => stopRansom.status") &
   'Ransomware monitor reports active canary watchers and failures through restricted IPC and the Protection UI');
 
 
+const realtimeWatcherSource = fs.readFileSync(path.join(__dirname, '../engine/realtime.js'), 'utf8');
+ok(realtimeWatcherSource.includes("watcher.on('close'") &&
+  realtimeWatcherSource.includes("state.error = state.error || 'Watcher closed unexpectedly'") &&
+  realtimeWatcherSource.includes('state.watcher = null'),
+  'Unexpectedly closed volume watchers are removed from live coverage status');
+
 const fullScanSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
 const scanUiSource = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
 ok(fullScanSource.includes("sc.discoverVolumes({ includeRemovable: true })") &&

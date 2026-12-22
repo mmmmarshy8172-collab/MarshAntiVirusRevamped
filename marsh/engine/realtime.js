@@ -132,7 +132,13 @@ function volumeFiles(discoverVolumes, onFile, ignore = () => false, onStatus = (
           });
           watcher.on('error', error => {
             state.error = String(error && error.message || error);
+            state.watcher = null;
             try { watcher.close(); } catch {}
+            publish();
+          });
+          watcher.on('close', () => {
+            if (stopped) return;
+            state.error = state.error || 'Watcher closed unexpectedly';
             state.watcher = null;
             publish();
           });
