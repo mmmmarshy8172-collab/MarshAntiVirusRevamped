@@ -3,10 +3,66 @@
   const MAX_SCRIPTS = 200, MAX_SCRIPT_CHARS = 1024 * 1024, MAX_FORMS = 100, MAX_FRAMES = 100;
   const clamp = n => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
   const safeText = (value, max) => String(value || '').slice(0, max);
+
+  // Small, transparent watchlist for typo-squatted domains. This is a warning
+  // signal only: it is not a complete public-suffix database or URL reputation
+  // service, and it never blocks a page by itself.
+  const BRAND_DOMAINS = Object.freeze([
+    'amazon.com', 'apple.com', 'discord.com', 'dropbox.com', 'facebook.com',
+    'github.com', 'google.com', 'instagram.com', 'microsoft.com',
+    'netflix.com', 'paypal.com', 'roblox.com', 'steamcommunity.com'
+  ]);
+  const COMPOUND_SUFFIXES = new Set(['co.uk', 'org.uk', 'com.au', 'net.au', 'co.nz', 'com.br', 'co.jp', 'co.in']);
+
+  function registeredDomain(hostname) {
+    const labels = String(hostname || '').toLowerCase().replace(/\\.$/, '').split('.').filter(Boolean);
+    if (labels.length < 2) return labels.join('.');
+    const suffix2 = labels.slice(-2).join('.');
+    return labels.slice(-(COMPOUND_SUFFIXES.has(suffix2) ? 3 : 2)).join('.');
+  }
+
+  function editDistanceAtMostOne(a, b) {
+    if (a === b) return 0;
+    if (Math.abs(a.length - b.length) > 1) return 2;
+    let i = 0, j = 0, edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return 2;
+      if (a.length > b.length) i++;
+      else if (b.length > a.length) j++;
+      else { i++; j++; }
+    }
+    if (i < a.length || j < b.length) edits++;
+    return edits;
+  }
+
+  function typoDomainFinding(pageUrl) {
+    let hostname;
+    try { hostname = new URL(pageUrl).hostname.toLowerCase().replace(/\\.$/, ''); }
+    catch { return null; }
+    if (!hostname || hostname.includes(':')) return null;
+    const registered = registeredDomain(hostname);
+    const label = registered.split('.')[0] || '';
+    if (!label || BRAND_DOMAINS.includes(registered)) return null;
+
+    for (const official of BRAND_DOMAINS) {
+      const brand = official.split('.')[0];
+      if (label.length >= 5 && editDistanceAtMostOne(label, brand) === 1) {
+        return { brand, reason: 'The registered domain is one character away from a well-known brand domain.' };
+      }
+      const labels = hostname.split('.');
+      if (labels.slice(0, -2).some(part => part === brand) && registered !== official) {
+        return { brand, reason: 'A well-known brand name appears in a subdomain, but the registered domain belongs to another site.' };
+      }
+    }
+    return null;
+  }
+
   function crossOrigin(pageUrl, targetUrl) {
     try { return new URL(targetUrl, pageUrl).origin !== new URL(pageUrl).origin; }
     catch { return false; }
   }
+
   function analyze(snapshot = {}) {
     const pageUrl = safeText(snapshot.pageUrl, 2048);
     const scripts = Array.isArray(snapshot.scripts) ? snapshot.scripts.slice(0, MAX_SCRIPTS) : [];
@@ -18,16 +74,20 @@
       score += points; categories.add(category);
       if (!findings.includes(message)) findings.push(message);
     };
+
+    const typo = typoDomainFinding(pageUrl);
+    if (typo) add(45, typo.reason + ' Possible impersonation of ' + typo.brand + '.', 'url');
+
     for (const script of scripts) {
       const src = safeText(script && script.src, 2048);
       const body = safeText(script && script.text, Math.max(0, MAX_SCRIPT_CHARS - scriptBytes));
       scriptBytes += body.length;
-      if (/^data:text\/(?:javascript|html)/i.test(src)) add(55, 'A script uses an executable data: URL.', 'script');
-      if (/(?:eval\s*\(|new\s+Function\s*\()[\s\S]{0,500}(?:atob\s*\(|fromCharCode\s*\()/i.test(body) ||
-          /(?:atob\s*\(|fromCharCode\s*\()[\s\S]{0,500}(?:eval\s*\(|new\s+Function\s*\()/i.test(body)) {
+      if (/^data:text\\/(?:javascript|html)/i.test(src)) add(55, 'A script uses an executable data: URL.', 'script');
+      if (/(?:eval\\s*\\(|new\\s+Function\\s*\\()[\\s\\S]{0,500}(?:atob\\s*\\(|fromCharCode\\s*\\()/i.test(body) ||
+          /(?:atob\\s*\\(|fromCharCode\\s*\\()[\\s\\S]{0,500}(?:eval\\s*\\(|new\\s+Function\\s*\\()/i.test(body)) {
         add(60, 'Inline script combines encoded content with dynamic code execution.', 'script');
       }
-      if (/document\.write\s*\([^)]{0,300}unescape\s*\(/i.test(body)) add(35, 'Inline script writes decoded or escaped content directly into the page.', 'script');
+      if (/document\\.write\\s*\\([^)]{0,300}unescape\\s*\\(/i.test(body)) add(35, 'Inline script writes decoded or escaped content directly into the page.', 'script');
       if (scriptBytes >= MAX_SCRIPT_CHARS) break;
     }
     for (const form of forms) {
