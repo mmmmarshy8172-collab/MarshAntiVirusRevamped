@@ -971,6 +971,19 @@ ok(firewallStatusRoutine.includes('Get-NetFirewallProfile') &&
   firewallStatusRoutine.includes('DefaultOutboundAction') &&
   !/Set-NetFirewallProfile|netsh\\s+advfirewall/.test(firewallStatusRoutine),
   'Firewall assessment reads active Windows profile policies without changing them');
+const firewallWriteSource = firewallToolsSource.slice(
+  firewallToolsSource.indexOf('async function firewallSetLogging('),
+  firewallToolsSource.indexOf('async function netMode(i)', firewallToolsSource.indexOf('async function firewallSetLogging('))
+);
+ok(firewallWriteSource.includes("const names = { Domain: 'Domain', Private: 'Private', Public: 'Public' }") &&
+  firewallWriteSource.includes("typeof logBlocked !== 'boolean'") &&
+  firewallWriteSource.includes("typeof logAllowed !== 'boolean'") &&
+  firewallWriteSource.includes('await isAdmin()') &&
+  firewallWriteSource.includes('Set-NetFirewallProfile') &&
+  firewallWriteSource.includes('Get-NetFirewallProfile -PolicyStore ActiveStore') &&
+  firewallWriteSource.includes('policy may be managed by Group Policy'),
+  'Firewall logging changes are admin-gated, profile-allowlisted, and verified against effective policy');
+
 ok(firewallMainSource.includes("H('fw:status', () => T.firewallStatus())") &&
   firewallPreloadSource.includes("'fw:status'") &&
   firewallHtmlSource.includes('firewallStatusCard') &&

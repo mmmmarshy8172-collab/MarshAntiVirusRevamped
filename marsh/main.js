@@ -659,6 +659,7 @@ H('defs:signed', async () => {
 });
 
 H('fw:status', () => T.firewallStatus());
+H('fw:logging', (profile, logBlocked, logAllowed) => T.firewallSetLogging(profile, logBlocked, logAllowed));
 H('fw:mode', i => T.netMode(i));
 H('fw:list', () => S().blockedApps);
 

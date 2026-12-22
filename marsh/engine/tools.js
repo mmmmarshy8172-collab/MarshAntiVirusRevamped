@@ -763,6 +763,55 @@ if ($profiles.Count -eq 0) { throw 'Windows returned no active firewall profiles
     management: 'Windows Defender Firewall via Windows Firewall APIs; Marsh provides policy controls and app rules, not a separate packet-filter driver.'
   };
 }
+async function firewallSetLogging(profile, logBlocked, logAllowed) {
+  if (!WIN) throw new Error('Windows Firewall logging controls are available on Windows only.');
+  const names = { Domain: 'Domain', Private: 'Private', Public: 'Public' };
+  if (typeof profile !== 'string' || !Object.prototype.hasOwnProperty.call(names, profile)) {
+    throw new Error('Choose a supported Windows Firewall profile.');
+  }
+  if (typeof logBlocked !== 'boolean' || typeof logAllowed !== 'boolean') {
+    throw new Error('Firewall logging choices must be true or false.');
+  }
+  if (!(await isAdmin())) throw new Error('Administrator approval is required to change Windows Firewall logging.');
+  const selected = names[profile];
+  const blocked = logBlocked ? '$true' : '$false';
+  const allowed = logAllowed ? '$true' : '$false';
+  const script = `
+$ErrorActionPreference = 'Stop'
+$profileName = '${selected}'
+Set-NetFirewallProfile -Profile $profileName -LogBlocked ${blocked} -LogAllowed ${allowed} -ErrorAction Stop
+$effective = Get-NetFirewallProfile -PolicyStore ActiveStore -Name $profileName -ErrorAction Stop
+$result = [pscustomobject]@{
+  name = [string]$effective.Name
+  enabled = [bool]$effective.Enabled
+  logBlocked = [bool]$effective.LogBlocked
+  logAllowed = [bool]$effective.LogAllowed
+  logFileName = [string]$effective.LogFileName
+  logMaxSizeKilobytes = [int]$effective.LogMaxSizeKilobytes
+}
+if ($result.logBlocked -ne ${blocked} -or $result.logAllowed -ne ${allowed}) {
+  throw 'Windows did not confirm the requested firewall logging settings; policy may be managed by Group Policy.'
+}
+$result | ConvertTo-Json -Compress -Depth 3
+`;
+  const result = await runPowerShell(script, 30000);
+  if (!result.ok) throw new Error(result.err || 'Windows Firewall logging settings could not be applied and verified.');
+  const payload = parseJsonOutput(result.out);
+  if (!payload || payload.name !== selected ||
+      (payload.logBlocked === true || String(payload.logBlocked).toLowerCase() === 'true') !== logBlocked ||
+      (payload.logAllowed === true || String(payload.logAllowed).toLowerCase() === 'true') !== logAllowed) {
+    throw new Error('Windows returned an incomplete firewall logging status. Refresh firewall status before relying on the setting.');
+  }
+  return {
+    name: selected,
+    enabled: payload.enabled === true || String(payload.enabled).toLowerCase() === 'true',
+    logBlocked,
+    logAllowed,
+    logFileName: String(payload.logFileName || ''),
+    logMaxSizeKilobytes: Number(payload.logMaxSizeKilobytes || 0),
+    verified: true
+  };
+}
 async function netMode(i) {
   if (!WIN) throw new Error('Windows only');
   if (!Number.isInteger(i) || i < 0 || i >= POL.length) throw new Error('Bad mode');
@@ -899,4 +948,4 @@ ConvertTo-Json -InputObject @($rows.ToArray()) -Compress -Depth 3
   return normalizePrivacyRows(parseJsonOutput(result.out, []));
 }
 
-module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, enableDefenderProtection, runningProcesses, webSet, writeBlocklist, readDomains, netMode, firewallStatus, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };
+module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, enableDefenderProtection, runningProcesses, webSet, writeBlocklist, readDomains, netMode, firewallStatus, firewallSetLogging, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };

@@ -344,14 +344,29 @@ async function refreshFirewallStatus() {
     const enabled = profiles.filter(profile => profile.enabled).length;
     badge.textContent = enabled + '/' + profiles.length + ' profiles enabled';
     badge.className = enabled === profiles.length && profiles.length > 0 ? 'pill ok' : enabled > 0 ? 'pill wr' : 'pill bd';
-    summary.textContent = 'Marsh manages Windows Firewall policies and per-app rules. Windows Firewall performs the actual packet filtering; Marsh does not include a separate kernel firewall engine.';
+    summary.textContent = 'Marsh manages Windows Firewall policies, per-app rules and optional per-profile traffic logging. Logging writes to the Windows firewall log and uses disk space. Windows Firewall performs packet filtering; Marsh does not include a separate kernel firewall engine.';
     profiles.forEach(profile => {
       const detail = 'State: ' + (profile.enabled ? 'Enabled' : 'Disabled') +
         ' · Inbound default: ' + profile.defaultInboundAction +
         ' · Outbound default: ' + profile.defaultOutboundAction +
         ' · Logging blocked: ' + (profile.logBlocked ? 'On' : 'Off') +
         ' · Logging allowed: ' + (profile.logAllowed ? 'On' : 'Off');
-      list.append(itemRow(profile.enabled ? 'shield' : 'alert', profile.name + ' profile', detail));
+      const blockedLogging = btn(profile.logBlocked ? 'Turn off blocked logging' : 'Log blocked traffic', async () => {
+        try {
+          await call('fw:logging', profile.name, !profile.logBlocked, profile.logAllowed);
+          toast(profile.name + ' blocked-traffic logging updated and verified');
+          await refreshFirewallStatus();
+        } catch (error) { fail(error); }
+      });
+      const allowedLogging = btn(profile.logAllowed ? 'Turn off allowed logging' : 'Log allowed traffic', async () => {
+        try {
+          await call('fw:logging', profile.name, profile.logBlocked, !profile.logAllowed);
+          toast(profile.name + ' allowed-traffic logging updated and verified');
+          await refreshFirewallStatus();
+        } catch (error) { fail(error); }
+      });
+      list.append(itemRow(profile.enabled ? 'shield' : 'alert', profile.name + ' profile', detail,
+        blockedLogging, allowedLogging));
     });
     if (!profiles.length) list.append(Object.assign(document.createElement('p'), { textContent: 'Windows did not return any firewall profiles.' }));
   } catch (error) {
