@@ -124,6 +124,7 @@ async function refresh() {
   }
 }
 $('#refreshDashboard')?.addEventListener('click', () => refresh().catch(fail));
+const monitorStatusRefresh = setInterval(() => { refreshRealtimeDetails(); refreshRansomDetails(); }, 5000);
 
 M.on('event', e => { refresh(); window.drawQ(); toast(e.title); refreshRealtimeDetails(); refreshRansomDetails(); });
 

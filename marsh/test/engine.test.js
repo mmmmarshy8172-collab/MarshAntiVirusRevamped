@@ -955,5 +955,9 @@ const expectedQuickRoots = [
 ok(expectedQuickRoots.every(root => quickRoots.map(value => path.resolve(value).toLowerCase()).includes(root)),
   'Quick Scan includes common user folders and the system temporary directory');
 
+const liveMonitorBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(/setInterval\(\(\) => \{ refreshRealtimeDetails\(\); refreshRansomDetails\(\); \}, 5000\)/.test(liveMonitorBridge),
+  'Protection UI refreshes live file and ransomware watcher status without waiting for user activity');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
