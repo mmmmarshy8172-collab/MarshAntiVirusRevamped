@@ -55,6 +55,119 @@ function files() {
   return { start, stop, status: () => ({ watching: watchers.length, pending: pending.size, dropped }) };
 }
 
+
+/*
+ * Best-effort whole-volume file observation. This is deliberately user-mode:
+ * recursive fs.watch can overflow or fail on protected/unsupported paths, and
+ * does not provide pre-execution enforcement or complete filesystem coverage.
+ */
+function volumeFiles(discoverVolumes, onFile, ignore = () => false, onStatus = () => {}) {
+  const active = new Map();
+  const pending = new Map();
+  let dropped = 0, inspected = 0, callbackErrors = 0, stopped = false, refreshing = false;
+  const MAX_PENDING = 5000;
+
+  const snapshot = () => ({
+    volumes: [...active.values()].map(v => ({
+      deviceId: v.deviceId, root: v.root, driveType: v.driveType,
+      watching: !!v.watcher, error: v.error || null
+    })),
+    pending: pending.size, dropped, inspected, callbackErrors,
+    coverage: [...active.values()].filter(v => v.watcher).length,
+    failed: [...active.values()].filter(v => !v.watcher).length
+  });
+  const publish = () => { try { onStatus(snapshot()); } catch {} };
+
+  function schedule(root, file) {
+    if (ignore(file)) return;
+    if (pending.has(file)) clearTimeout(pending.get(file));
+    if (!pending.has(file) && pending.size >= MAX_PENDING) { dropped++; publish(); return; }
+    const timer = setTimeout(async () => {
+      pending.delete(file);
+      try {
+        const first = await fsp.lstat(file);
+        if (!first.isFile() || first.isSymbolicLink()) return;
+        await new Promise(resolve => setTimeout(resolve, 700));
+        const second = await fsp.lstat(file);
+        if (!second.isFile() || second.isSymbolicLink()) return;
+        if (first.size !== second.size || first.mtimeMs !== second.mtimeMs || first.ino !== second.ino) return;
+        try { await onFile(file); inspected++; }
+        catch { callbackErrors++; }
+      } catch {}
+      publish();
+    }, 800);
+    pending.set(file, timer);
+  }
+
+  async function refresh() {
+    if (stopped || refreshing) return;
+    refreshing = true;
+    try {
+      const result = await discoverVolumes({ includeRemovable: true });
+      if (!result || !result.ok) {
+        for (const volume of active.values()) volume.error = 'Volume discovery failed';
+        publish();
+        return;
+      }
+      const present = new Set((result.volumes || []).map(v => String(v.deviceId || '').toUpperCase()));
+      for (const [id, volume] of active) {
+        if (!present.has(id)) {
+          try { volume.watcher?.close(); } catch {}
+          active.delete(id);
+        }
+      }
+      for (const item of result.volumes || []) {
+        const id = String(item.deviceId || '').toUpperCase();
+        const root = item.root;
+        if (!/^[A-Z]:$/i.test(id) || typeof root !== 'string' || !/^[A-Z]:\\\\?$/.test(root)) continue;
+        const existing = active.get(id);
+        if (existing && existing.watcher) continue;
+        const state = existing || { deviceId: id, root, driveType: item.driveType, watcher: null, error: null };
+        state.root = root;
+        state.driveType = item.driveType;
+        try {
+          const watcher = fs.watch(root, { recursive: true, persistent: true }, (_eventType, name) => {
+            if (name === null || name === undefined) return;
+            schedule(root, path.join(root, String(name)));
+          });
+          watcher.on('error', error => {
+            state.error = String(error && error.message || error);
+            try { watcher.close(); } catch {}
+            state.watcher = null;
+            publish();
+          });
+          state.watcher = watcher;
+          state.error = null;
+          active.set(id, state);
+        } catch (error) {
+          state.watcher = null;
+          state.error = String(error && error.message || error);
+          active.set(id, state);
+        }
+      }
+    } catch (error) {
+      for (const volume of active.values()) volume.error = String(error && error.message || error);
+    } finally {
+      refreshing = false;
+      publish();
+    }
+  }
+
+  refresh();
+  const timer = setInterval(refresh, 15000);
+  const stop = () => {
+    stopped = true;
+    clearInterval(timer);
+    for (const volume of active.values()) { try { volume.watcher?.close(); } catch {} }
+    active.clear();
+    for (const timeout of pending.values()) clearTimeout(timeout);
+    pending.clear();
+    publish();
+  };
+  stop.status = snapshot;
+  return stop;
+}
+
 const CANARY_PREFIX = '.~marsh-canary-';
 function isCanaryPath(value) {
   const name = path.basename(String(value || ''));
@@ -132,4 +245,4 @@ function usb(onNew) {
   return () => clearInterval(timer);
 }
 
-module.exports = { files, ransom, usb, CANARY_PREFIX, isCanaryPath };
+module.exports = { files, volumeFiles, ransom, usb, CANARY_PREFIX, isCanaryPath };
