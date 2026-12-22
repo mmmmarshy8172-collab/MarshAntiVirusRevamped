@@ -650,6 +650,7 @@ H('defs:signed', async () => {
   return { ...result, domains: count };
 });
 
+H('fw:status', () => T.firewallStatus());
 H('fw:mode', i => T.netMode(i));
 H('fw:list', () => S().blockedApps);
 
