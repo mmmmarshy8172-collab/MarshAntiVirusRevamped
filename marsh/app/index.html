@@ -219,7 +219,13 @@ main{min-width:0;padding:2px 2px 24px}
 
 <section class="view" id="fw">
   <div class="head"><h1>Firewall</h1></div>
-  <div class="g card"><h2>App rules</h2><div class="list" id="rules"></div></div>
+  <div class="g card" id="firewallStatusCard">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap"><h2 style="margin:0">Firewall profile status</h2><span class="pill wr" id="firewallStatusBadge">Checking</span></div>
+    <p id="firewallStatusSummary" style="margin-top:10px">Reading Windows Firewall profile settings. Marsh manages Windows Firewall policies; Windows performs the packet filtering.</p>
+    <div class="list" id="firewallProfiles"></div>
+    <div class="row"><button class="btn sm" id="firewallRefresh">Refresh firewall status</button></div>
+  </div>
+  <div class="g card mt"><h2>Marsh-managed app rules</h2><div class="list" id="rules"></div></div>
   <div class="g card mt"><h2>Network mode</h2>
     <div class="seg" id="netmode" style="display:inline-flex"><button>Home</button><button class="on">Public</button><button>Lockdown</button></div>
     <p style="margin-top:10px" id="netdesc">Public mode hides this computer from other devices on the network.</p></div>
