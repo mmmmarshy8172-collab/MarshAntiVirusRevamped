@@ -959,5 +959,9 @@ const liveMonitorBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js
 ok(/setInterval\(\(\) => \{ refreshRealtimeDetails\(\); refreshRansomDetails\(\); \}, 5000\)/.test(liveMonitorBridge),
   'Protection UI refreshes live file and ransomware watcher status without waiting for user activity');
 
+const contentScriptSource = fs.readFileSync(path.join(__dirname, '../browser-extension/content.js'), 'utf8');
+ok(contentScriptSource.includes('characterData: true') && contentScriptSource.includes("record.type === 'characterData'"),
+  'Browser page inspection reschedules when existing text nodes change');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });

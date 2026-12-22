@@ -128,9 +128,9 @@
       if (records.some(record => {
         const target = record.target && record.target.nodeType === 1 ? record.target : record.target?.parentElement;
         if (target && target.closest && target.closest('#' + HOST_ID)) return false;
-        return record.type === 'childList' || record.type === 'attributes';
+        return record.type === 'childList' || record.type === 'attributes' || record.type === 'characterData';
       })) schedule();
     });
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src','action','type','style','hidden'] });
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ['src','action','type','style','hidden'] });
   } catch {}
 })();
