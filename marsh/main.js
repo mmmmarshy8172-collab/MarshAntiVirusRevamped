@@ -273,6 +273,7 @@ H('defender:enable-protection', async () => {
 H('defender:history', () => T.defenderHistory());
 H('shield:get', () => S().shields);
 H('realtime:status', () => stopRealtime.status ? stopRealtime.status() : { volumes: [], coverage: 0, pending: 0, dropped: 0, inspected: 0, callbackErrors: 0 });
+H('ransom:status', () => stopRansom.status ? stopRansom.status() : { watching: 0, canaries: 0, failed: 0 });
 H('shield:set', (id, on) => shield(id, on));
 H('quar:status', () => ({ available: !quarantineInitError, error: quarantineInitError }));
 H('quar:list', () => Q.list());

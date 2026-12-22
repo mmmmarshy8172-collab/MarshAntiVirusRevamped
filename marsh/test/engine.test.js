@@ -919,5 +919,14 @@ ok(ransomwareMainSource.includes("['Documents', 'Pictures', 'Desktop', 'Download
   ransomwareMainSource.includes("'Ransomware monitor coverage reduced'"),
   'Ransomware decoys cover common user data folders, alert on tampering, and report watcher coverage loss separately');
 
+const ransomwareStatusMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const ransomwareStatusPreload = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
+const ransomwareStatusBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(ransomwareStatusMain.includes("H('ransom:status', () => stopRansom.status") &&
+  ransomwareStatusPreload.includes("'ransom:status'") &&
+  ransomwareStatusBridge.includes("call('ransom:status')") &&
+  ransomwareStatusBridge.includes('canary folder watcher(s) active'),
+  'Ransomware monitor reports active canary watchers and failures through restricted IPC and the Protection UI');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });

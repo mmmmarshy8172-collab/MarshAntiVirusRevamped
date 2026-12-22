@@ -125,7 +125,7 @@ async function refresh() {
 }
 $('#refreshDashboard')?.addEventListener('click', () => refresh().catch(fail));
 
-M.on('event', e => { refresh(); window.drawQ(); toast(e.title); refreshRealtimeDetails(); });
+M.on('event', e => { refresh(); window.drawQ(); toast(e.title); refreshRealtimeDetails(); refreshRansomDetails(); });
 
 /* ---- shields ---- */
 const SID = ['realtime', 'web', 'ransom', 'usb', 'heur'];
@@ -148,6 +148,24 @@ async function refreshRealtimeDetails() {
       ' events dropped; ' + failed + ' watcher(s) unavailable. Not pre-execution protection.';
   } catch (error) {
     small.textContent = 'Monitoring status unavailable. Coverage is not guaranteed; keep Windows Defender real-time protection enabled.';
+  }
+}
+
+async function refreshRansomDetails() {
+  const small = $('#shields .item')[2]?.querySelector('small');
+  if (!small) return;
+  try {
+    const status = await call('ransom:status');
+    const enabled = Array.isArray(shields) && !!shields[2]?.[3];
+    if (!enabled) {
+      small.textContent = 'Off. No Marsh canary monitoring is active; keep Windows ransomware protection enabled.';
+      return;
+    }
+    small.textContent = Number(status.watching || 0) + ' of ' + Number(status.canaries || 0) +
+      ' canary folder watcher(s) active; ' + Number(status.failed || 0) +
+      ' watcher(s) failed. Canary alerts only; no guaranteed prevention or rollback.';
+  } catch {
+    small.textContent = 'Canary monitoring status unavailable. Keep Windows ransomware protection enabled.';
   }
 }
 
@@ -177,6 +195,7 @@ window.health = function () {
         }
         await call('shield:set', id, v);
         if (id === 'realtime') await refreshRealtimeDetails();
+        if (id === 'ransom') await refreshRansomDetails();
       } catch (e) { fail(e); s[3] = v ? 0 : 1; sws[i].forEach(x => x.setAttribute('aria-checked', !v)); health(); }
     }));
   });
