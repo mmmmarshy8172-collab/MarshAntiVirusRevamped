@@ -928,5 +928,22 @@ ok(ransomwareStatusMain.includes("H('ransom:status', () => stopRansom.status") &
   ransomwareStatusBridge.includes('canary folder watcher(s) active'),
   'Ransomware monitor reports active canary watchers and failures through restricted IPC and the Protection UI');
 
+
+const fullScanSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const scanUiSource = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+ok(fullScanSource.includes("sc.discoverVolumes({ includeRemovable: true })") &&
+  fullScanSource.includes("roots = volumeInventory.volumes.map(volume => volume.root)") &&
+  scanUiSource.includes('Scans discovered fixed and removable local drives'),
+  'Full Scan enumerates fixed and removable local drives and the Scan UI describes that scope');
+const quickRoots = scanner.quickRoots();
+const expectedQuickRoots = [
+  path.join(os.homedir(), 'Downloads'),
+  path.join(os.homedir(), 'Desktop'),
+  path.join(os.homedir(), 'Documents'),
+  os.tmpdir()
+].map(value => path.resolve(value).toLowerCase());
+ok(expectedQuickRoots.every(root => quickRoots.map(value => path.resolve(value).toLowerCase()).includes(root)),
+  'Quick Scan includes common user folders and the system temporary directory');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
