@@ -713,6 +713,56 @@ async function writeBlocklist(inputDomains, listFile) {
 
 /* ---- firewall (netsh; needs administrator) ---- */
 const POL = ['blockinbound,allowoutbound', 'blockinboundalways,allowoutbound', 'blockinboundalways,blockoutbound'];
+async function firewallStatus() {
+  if (!WIN) throw new Error('Windows Firewall status is available on Windows only.');
+  const script = `
+$ErrorActionPreference = 'Stop'
+$profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop | Select-Object Name, Enabled, DefaultInboundAction, DefaultOutboundAction, AllowInboundRules, NotifyOnListen, LogAllowed, LogBlocked, LogFileName, LogMaxSizeKilobytes)
+if ($profiles.Count -eq 0) { throw 'Windows returned no active firewall profiles.' }
+[pscustomobject]@{
+  checkedAt = (Get-Date).ToString('o')
+  profiles = @($profiles | ForEach-Object {
+    [pscustomobject]@{
+      name = [string]$_.Name
+      enabled = [bool]$_.Enabled
+      defaultInboundAction = [string]$_.DefaultInboundAction
+      defaultOutboundAction = [string]$_.DefaultOutboundAction
+      allowInboundRules = [string]$_.AllowInboundRules
+      notifyOnListen = [bool]$_.NotifyOnListen
+      logAllowed = [bool]$_.LogAllowed
+      logBlocked = [bool]$_.LogBlocked
+      logFileName = [string]$_.LogFileName
+      logMaxSizeKilobytes = [int]$_.LogMaxSizeKilobytes
+    }
+  })
+} | ConvertTo-Json -Compress -Depth 4
+`;
+  const result = await runPowerShell(script, 30000);
+  if (!result.ok) throw new Error(result.err || 'Windows Firewall profiles could not be read.');
+  const payload = parseJsonOutput(result.out);
+  if (!payload || !Array.isArray(payload.profiles) || !payload.profiles.length) {
+    throw new Error('Windows returned an invalid firewall profile report.');
+  }
+  const profiles = payload.profiles.map(profile => ({
+    name: String(profile.name || 'Unknown'),
+    enabled: profile.enabled === true || String(profile.enabled).toLowerCase() === 'true',
+    defaultInboundAction: String(profile.defaultInboundAction || 'Unknown'),
+    defaultOutboundAction: String(profile.defaultOutboundAction || 'Unknown'),
+    allowInboundRules: String(profile.allowInboundRules || 'Unknown'),
+    notifyOnListen: profile.notifyOnListen === true || String(profile.notifyOnListen).toLowerCase() === 'true',
+    logAllowed: profile.logAllowed === true || String(profile.logAllowed).toLowerCase() === 'true',
+    logBlocked: profile.logBlocked === true || String(profile.logBlocked).toLowerCase() === 'true',
+    logFileName: String(profile.logFileName || ''),
+    logMaxSizeKilobytes: Number(profile.logMaxSizeKilobytes || 0)
+  }));
+  return {
+    checkedAt: payload.checkedAt ? new Date(payload.checkedAt).toISOString() : new Date().toISOString(),
+    profiles,
+    enabledProfiles: profiles.filter(profile => profile.enabled).length,
+    allProfilesEnabled: profiles.every(profile => profile.enabled),
+    management: 'Windows Defender Firewall via Windows Firewall APIs; Marsh provides policy controls and app rules, not a separate packet-filter driver.'
+  };
+}
 async function netMode(i) {
   if (!WIN) throw new Error('Windows only');
   if (!Number.isInteger(i) || i < 0 || i >= POL.length) throw new Error('Bad mode');
@@ -849,4 +899,4 @@ ConvertTo-Json -InputObject @($rows.ToArray()) -Compress -Depth 3
   return normalizePrivacyRows(parseJsonOutput(result.out, []));
 }
 
-module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, enableDefenderProtection, runningProcesses, webSet, writeBlocklist, readDomains, netMode, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };
+module.exports = { junkDirs, junk, shred, startupList, startupSet, pwned, defenderStatus, defenderUpdate, defenderScan, defenderHistory, enableDefenderProtection, runningProcesses, webSet, writeBlocklist, readDomains, netMode, firewallStatus, blockApp, unblockApp, isAdmin, HOSTS, validDomain, MAX_HOSTS_DOMAINS, validateVpnProfileName, normalizeVpnProfiles, vpnProfiles, vpnConnect, vpnDisconnect, normalizePrivacyRows, privacyAudit, securityPosture, driverAudit };
