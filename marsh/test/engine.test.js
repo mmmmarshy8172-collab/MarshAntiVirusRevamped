@@ -1020,6 +1020,16 @@ ok(!boundedPageTextSource.includes('.innerText') && boundedPageTextSource.includ
 ok(!boundedPageTextSource.includes('input.value'),
   'Browser inspection does not read values typed into form fields');
 
+const browserFetchBackground = fs.readFileSync(path.join(__dirname, '../browser-extension/background.js'), 'utf8');
+const browserFetchPolicy = fs.readFileSync(path.join(__dirname, '../browser-extension/script-policy.js'), 'utf8');
+ok(browserFetchBackground.includes('createRateLimiter(20, 60 * 1000)') &&
+  browserFetchBackground.includes('createRateLimiter(120, 60 * 1000)') &&
+  browserFetchBackground.includes('MAX_CONCURRENT_SCRIPT_FETCHES = 8') &&
+  browserFetchBackground.includes('activeScriptFetches++') &&
+  browserFetchBackground.includes('activeScriptFetches - 1') &&
+  browserFetchPolicy.includes('function createRateLimiter'),
+  'External script retrieval is rate-limited per tab, globally, and by concurrent request count');
+
 const currentInstallDocs = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
 const currentBridgeDocs = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
 ok(currentInstallDocs.includes('MarshAntiVirus-Web-Protection-0.5.11.zip') &&
