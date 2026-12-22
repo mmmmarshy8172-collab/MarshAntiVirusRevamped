@@ -173,23 +173,32 @@ function isCanaryPath(value) {
   const name = path.basename(String(value || ''));
   return name.startsWith(CANARY_PREFIX) && /^[a-f0-9]{16}\.docx$/i.test(name.slice(CANARY_PREFIX.length));
 }
-function ransom(directories, onAlert) {
+function ransom(directories, onAlert, onStatus = () => {}) {
   const watchers = [];
   const canaries = [];
-  const times = [];
-  let failed = 0;
-  let lastAlert = 0;
-  for (const directory of directories) {
+  const timesByDirectory = new Map();
+  let failed = 0, lastAlert = 0, stopped = false;
+
+  const snapshot = () => ({
+    watching: watchers.filter(item => !item.failed && !item.closed).length,
+    canaries: canaries.length,
+    failed
+  });
+  const publishStatus = () => { try { onStatus(snapshot()); } catch {} };
+  const alert = message => { try { onAlert(message); } catch {} };
+
+  for (const directory of [...new Set(directories.map(value => path.resolve(String(value))))]) {
     // Never adopt an existing fixed-name file as a trusted baseline. A fresh,
     // random name and random payload are created for this process session only.
     const file = path.join(directory, CANARY_PREFIX + crypto.randomBytes(8).toString('hex') + '.docx');
     try {
-      const payload = Buffer.concat([Buffer.from('MARSH-SECURITY-DECOY\0', 'ascii'), crypto.randomBytes(2048)]);
+      const payload = Buffer.concat([Buffer.from('MARSH-SECURITY-DECOY\\0', 'ascii'), crypto.randomBytes(2048)]);
       fs.writeFileSync(file, payload, { flag: 'wx', mode: 0o600 });
       const expected = sha(payload);
       if (process.platform === 'win32') execFile('attrib.exe', ['+h', file], { windowsHide: true });
-      canaries.push({ file, expected, created: true });
-      const watcher = fs.watch(directory, { recursive: true, persistent: true }, (eventType, name) => {
+      canaries.push({ file, expected });
+      const record = { watcher: null, failed: false, closed: false };
+      const watcher = fs.watch(directory, { recursive: true, persistent: true }, (_eventType, name) => {
         if (!name) return;
         const now = Date.now();
         const changed = path.resolve(directory, String(name));
@@ -198,29 +207,53 @@ function ransom(directories, onAlert) {
           try { intact = sha(fs.readFileSync(file)) === expected; } catch {}
           if (!intact && now - lastAlert > 30000) {
             lastAlert = now;
-            onAlert('A MarshAntiVirus decoy file was changed or removed in ' + directory);
+            alert('A MarshAntiVirus decoy file was changed or removed in ' + directory);
           }
           return;
         }
-        times.push(now);
-        while (times.length && now - times[0] > 10000) times.shift();
-        if (times.length > 150 && now - lastAlert > 60000) {
+        const key = path.resolve(directory);
+        const history = timesByDirectory.get(key) || [];
+        history.push(now);
+        while (history.length && now - history[0] > 10000) history.shift();
+        timesByDirectory.set(key, history);
+        if (history.length > 150 && now - lastAlert > 60000) {
           lastAlert = now;
-          onAlert('Unusual burst of file changes detected in ' + directory);
+          alert('Unusual burst of file changes detected in ' + directory);
         }
       });
-      watcher.on('error', () => { failed++; });
-      watchers.push(watcher);
+      record.watcher = watcher;
+      watchers.push(record);
+      watcher.on('error', () => {
+        if (!stopped && !record.failed && !record.closed) {
+          record.failed = true;
+          failed++;
+          publishStatus();
+        }
+        try { watcher.close(); } catch {}
+      });
+      watcher.on('close', () => {
+        if (!stopped && !record.failed && !record.closed) {
+          record.failed = true;
+          failed++;
+          publishStatus();
+        }
+        record.closed = true;
+      });
     } catch { failed++; }
   }
+
   const stop = () => {
-    for (const watcher of watchers) watcher.close();
+    stopped = true;
+    for (const item of watchers) {
+      item.closed = true;
+      try { item.watcher.close(); } catch {}
+    }
     // Remove only decoys created by this session, and only if still intact.
     for (const item of canaries) {
       try { if (sha(fs.readFileSync(item.file)) === item.expected) fs.unlinkSync(item.file); } catch {}
     }
   };
-  stop.status = () => ({ watching: watchers.length, canaries: canaries.length, failed });
+  stop.status = snapshot;
   return stop;
 }
 
