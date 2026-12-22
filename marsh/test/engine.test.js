@@ -324,6 +324,15 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   const junctionScan = await scanner.scan({ roots: [junctionRoot] });
   ok(!junctionScan.threats.some(item => path.resolve(item.file).toLowerCase() === path.resolve(junctionTargetFile).toLowerCase()),
     'Full directory scans do not traverse symbolic links or Windows junctions');
+  const hashLimitFile = write('samples/hash-limit.txt', 'This harmless file is intentionally larger than the test hash limit.');
+  const hashLimitScan = await scanner.scan({ roots: [hashLimitFile], maxHashBytes: 1 });
+  ok(hashLimitScan.scanned === 1 && hashLimitScan.incomplete === 1 &&
+    hashLimitScan.threats.length === 0 && hashLimitScan.incompleteFiles[0]?.file === hashLimitFile,
+    'Files over the configured hash limit are reported as incomplete, never silently counted as clean');
+  const hashLimitAssessment = await scanner.inspect(hashLimitFile, { maxHashBytes: 1 });
+  ok(hashLimitAssessment?.hashSkipped === true && hashLimitAssessment.verdict === 'incomplete' &&
+    /exceeds the configured SHA-256 scan limit/.test(hashLimitAssessment.hashSkipReason),
+    'Individual inspections expose an explicit incomplete verdict and reason when hashing is skipped');
   ok(result.scanned >= 10, 'Scanner processes the requested files');
   ok(!(await scanner.inspect(disguised, { heur: false })), 'Heuristic checks can be disabled independently');
 
