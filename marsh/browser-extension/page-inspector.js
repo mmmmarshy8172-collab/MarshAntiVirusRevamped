@@ -153,12 +153,20 @@
       if (scriptBytes >= MAX_SCRIPT_CHARS) break;
     }
     for (const form of forms) {
-      if (!form || Number(form.passwordFields) < 1) continue;
+      if (!form) continue;
+      const passwordFields = Number(form.passwordFields) || 0;
+      const sensitiveFields = Math.max(passwordFields, Number(form.sensitiveFields) || 0);
+      if (sensitiveFields < 1) continue;
+      const hasPassword = passwordFields > 0;
       const insecure = /^http:/i.test(safeText(form.action, 2048));
       const foreign = crossOrigin(pageUrl, safeText(form.action, 2048));
-      if (insecure) add(55, 'A password form submits over unencrypted HTTP.', 'credentials');
-      else if (foreign) add(25, 'A password form submits credentials to a different origin.', 'credentials');
-      if (foreign && Number(form.hiddenPasswordFields) > 0) add(35, 'A cross-origin credential form contains hidden password fields.', 'credentials');
+      if (insecure) add(hasPassword ? 55 : 50,
+        hasPassword ? 'A password form submits over unencrypted HTTP.' : 'A payment or financial form submits sensitive fields over unencrypted HTTP.', 'credentials');
+      else if (foreign) add(hasPassword ? 25 : 35,
+        hasPassword ? 'A password form submits credentials to a different origin.' : 'A payment or financial form submits sensitive fields to a different origin.', 'credentials');
+      if (foreign && Number(form.hiddenSensitiveFields ?? form.hiddenPasswordFields) > 0) {
+        add(35, 'A cross-origin form contains hidden credential or financial fields.', 'credentials');
+      }
     }
     for (const frame of frames) {
       if (frame && frame.hidden && frame.src && crossOrigin(pageUrl, safeText(frame.src, 2048)) && !frame.sandbox) {

@@ -6,6 +6,14 @@ assert.strictEqual(clean.risk, 'low'); assert.strictEqual(clean.score, 0);
 const suspiciousScript = Inspector.analyze({ pageUrl: 'https://news.example.test/', scripts: [{ text: 'const p = atob("YQ=="); eval(p);' }], forms: [], frames: [] });
 assert(suspiciousScript.score >= 55);
 assert.strictEqual(suspiciousScript.risk, 'review'); assert(suspiciousScript.findings.some(x => /encoded content/.test(x)));
+const paymentExfil = Inspector.analyze({
+  pageUrl: 'https://shop.example.test/',
+  scripts: [],
+  forms: [{ action: 'https://collector.invalid/pay', passwordFields: 0, sensitiveFields: 1, hiddenSensitiveFields: 0 }],
+  frames: []
+});
+assert.strictEqual(paymentExfil.risk, 'review', 'cross-origin payment or financial form destinations trigger review');
+assert(paymentExfil.findings.some(x => /payment or financial form submits sensitive fields/.test(x)));
 const credentialExfil = Inspector.analyze({ pageUrl: 'https://login.example.test/', scripts: [], forms: [{ action: 'http://collector.invalid/submit', passwordFields: 1, hiddenPasswordFields: 1 }], frames: [{ src: 'https://frame.invalid/', hidden: true, sandbox: false }] });
 assert(credentialExfil.score >= 85);
 assert.strictEqual(credentialExfil.risk, 'block');

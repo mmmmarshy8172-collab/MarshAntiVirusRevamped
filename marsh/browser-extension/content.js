@@ -55,8 +55,23 @@
       if (remaining <= 0) break;
     }
     const forms = Array.from(document.forms).slice(0, 100).map(form => {
-      const passwords = Array.from(form.querySelectorAll('input[type="password"]'));
-      return { action: form.getAttribute('action') || location.href, passwordFields: passwords.length, hiddenPasswordFields: passwords.filter(isHidden).length };
+      const inputs = Array.from(form.querySelectorAll('input'));
+      const passwords = inputs.filter(input => String(input.type || '').toLowerCase() === 'password');
+      const financials = inputs.filter(input => {
+        const autocomplete = String(input.getAttribute('autocomplete') || '').toLowerCase();
+        const hints = [input.name, input.id, autocomplete, input.getAttribute('placeholder')]
+          .filter(Boolean).join(' ').toLowerCase();
+        return autocomplete.startsWith('cc-') ||
+          /\b(?:card|cvv|cvc|iban|routing|account(?:[ _-]?number)?|credit)\b/.test(hints);
+      });
+      const sensitive = [...new Set([...passwords, ...financials])];
+      return {
+        action: form.getAttribute('action') || location.href,
+        passwordFields: passwords.length,
+        sensitiveFields: sensitive.length,
+        hiddenPasswordFields: passwords.filter(isHidden).length,
+        hiddenSensitiveFields: sensitive.filter(isHidden).length
+      };
     });
     const frames = Array.from(document.querySelectorAll('iframe')).slice(0, 100).map(frame => ({
       src: frame.getAttribute('src') || '', hidden: isHidden(frame), sandbox: frame.hasAttribute('sandbox'), title: frame.getAttribute('title') || ''
