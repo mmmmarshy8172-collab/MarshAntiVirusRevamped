@@ -83,7 +83,7 @@ try {
     # Only SYSTEM and Administrators may start, stop, reconfigure, or delete the service.
     # Authenticated users retain read-only status/config queries used by the desktop client.
     # This blocks ordinary unelevated processes from stopping Marsh through the Service Control Manager.
-    $serviceSddl = 'D:(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCRC;;;AU)'
+    $serviceSddl = 'D:(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCRC;;;AU)'
     Invoke-Sc -ScArguments @('sdset', $serviceName, $serviceSddl)
     Invoke-Sc -ScArguments @('config', $serviceName, 'start=', 'auto')
     Invoke-Sc -ScArguments @('description', $serviceName, 'MarshAntiVirus read-only native verification and service IPC component')
