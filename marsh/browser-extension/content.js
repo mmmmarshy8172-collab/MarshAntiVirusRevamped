@@ -34,7 +34,7 @@
       .filter(item => item.script.src && !/^data:/i.test(item.script.src))
       .slice(0, MAX_EXTERNAL_SCRIPT_FETCHES);
     const fetched = await Promise.all(candidates.map(async item => ({
-      index: item.index, text: await fetchExternalScript(new URL(item.script.src, location.href).href)
+      index: item.index, text: await (async () => { try { return await fetchExternalScript(new URL(item.script.src, location.href).href); } catch { return ''; } })()
     })));
     for (const item of fetched) {
       if (!item.text || remaining <= 0) continue;
