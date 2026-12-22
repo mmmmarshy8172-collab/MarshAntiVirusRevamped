@@ -1,4 +1,4 @@
-# MarshAntiVirus 0.5.8 — Automatic Native Service Installation
+# MarshAntiVirus 0.5.11 — Development Build Status
 
 MarshAntiVirus is a supplemental Windows security application with a Liquid Glass desktop interface, a Node-based scanner, signed threat definitions, encrypted quarantine, and a first native Windows service foundation.
 
@@ -12,7 +12,16 @@ See [`CLOUDFLARE_SETUP.md`](CLOUDFLARE_SETUP.md) and [`cloudflare-update-hub/REA
 
 The Windows CI workflow currently builds and uploads a temporary Actions artifact; it does not publish a GitHub Release automatically. A release must be published separately with reviewed assets attached. This source/build package is not itself a compiled Windows installer.
 
-The browser extension blocks domains in valid signed definitions and can request an optional Groq-powered hostname-only explanation on the Marsh-branded block page. This AI result is advisory: it does not inspect webpage contents and cannot override signed threat-list blocking. The hostname may be sent to Groq through the Cloudflare Worker. This source also does not yet implement Marsh's custom WireGuard VPN or Have I Been Pwned email-breach monitoring. Keep Microsoft Defender enabled.
+The browser extension blocks domains in valid signed definitions and performs bounded local page inspection: visible page text, link labels and destinations, inline scripts, a limited sample of external scripts, forms and frames. Known-good domains suppress typo warnings only; they do not bypass page inspection. The optional Groq-powered hostname explanation is separate and advisory: it receives a hostname, not page contents, and cannot override signed threat-list blocking. Keep Microsoft Defender enabled. The native service still provides read-only health and Authenticode verification; Marsh does not yet provide complete kernel-level file interception or a separate firewall packet-filter engine.
+
+## Current development capabilities (0.5.11)
+
+- Local file scanning supports quick, full-volume, custom-folder, running-image and selected-attachment scans. Exact configured SHA-256 matches are eligible for automatic encrypted quarantine; heuristic findings remain review-only.
+- Best-effort real-time volume observation and ransomware canary alerts are user-mode monitoring. They are not complete pre-execution interception, guaranteed ransomware prevention, or rollback.
+- Browser inspection is local and bounded: up to 200 script elements, 1 MiB of script text, up to 8 fetched external scripts (128 KiB each), 300 links, 100 forms and 100 frames. External script requests omit cookies and referrers, reject redirects, and apply a restrictive URL policy. This does not amount to inspection of every network response or downloaded file.
+- The Firewall view reads the active Windows Firewall Domain, Private and Public profiles, including default inbound/outbound actions and logging state. Marsh provides management and per-application rules; Windows Firewall performs the packet filtering.
+- The file shredder performs a three-pass overwrite utility, but overwriting cannot be guaranteed on SSDs or storage with wear levelling.
+- The optional password breach checker is not a password manager. Password-manager and identity-monitoring features remain excluded.
 
 ## What's new in 0.5.8
 
