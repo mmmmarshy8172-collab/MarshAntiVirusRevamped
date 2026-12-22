@@ -44,6 +44,29 @@
     }
     return output;
   }
+  const MAX_PAGE_TEXT_CHARS = 100000, MAX_PAGE_TEXT_NODES = 10000;
+  function readPageText() {
+    const root = document.body;
+    if (!root) return '';
+    let walker;
+    try { walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); }
+    catch { return ''; }
+    const chunks = [];
+    let length = 0, visited = 0;
+    while (length < MAX_PAGE_TEXT_CHARS && visited < MAX_PAGE_TEXT_NODES) {
+      const node = walker.nextNode();
+      if (!node) break;
+      visited++;
+      const parent = node.parentElement;
+      if (!parent || (parent.closest && parent.closest('#' + HOST_ID + ',script,style,noscript,template,svg'))) continue;
+      const value = String(node.nodeValue || '').replace(/\s+/g, ' ').trim();
+      if (!value) continue;
+      const piece = value.slice(0, MAX_PAGE_TEXT_CHARS - length);
+      chunks.push(piece);
+      length += piece.length + 1;
+    }
+    return chunks.join(' ');
+  }
   function snapshot() {
     let remaining = MAX_SCRIPT_CHARS;
     const scripts = [];
@@ -76,7 +99,7 @@
     const frames = Array.from(document.querySelectorAll('iframe')).slice(0, 100).map(frame => ({
       src: frame.getAttribute('src') || '', hidden: isHidden(frame), sandbox: frame.hasAttribute('sandbox'), title: frame.getAttribute('title') || ''
     }));
-    const pageText = String(document.body && document.body.innerText || '').slice(0, 100000);
+    const pageText = readPageText();
     const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 300).map(a => ({ href: a.href, text: String(a.innerText || a.getAttribute('aria-label') || '').slice(0, 300) }));
     return { pageUrl: location.href, pageText, links, scripts, forms, frames };
   }

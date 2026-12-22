@@ -963,5 +963,15 @@ const contentScriptSource = fs.readFileSync(path.join(__dirname, '../browser-ext
 ok(contentScriptSource.includes('characterData: true') && contentScriptSource.includes("record.type === 'characterData'"),
   'Browser page inspection reschedules when existing text nodes change');
 
+const boundedPageTextSource = fs.readFileSync(path.join(__dirname, '../browser-extension/content.js'), 'utf8');
+ok(boundedPageTextSource.includes('document.createTreeWalker') &&
+  boundedPageTextSource.includes('MAX_PAGE_TEXT_CHARS = 100000') &&
+  boundedPageTextSource.includes('MAX_PAGE_TEXT_NODES = 10000') &&
+  boundedPageTextSource.includes('readPageText()') &&
+  !boundedPageTextSource.includes('document.body && document.body.innerText'),
+  'Browser page text collection is bounded by character and text-node counts');
+ok(!boundedPageTextSource.includes('input.value'),
+  'Browser inspection does not read values typed into form fields');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
