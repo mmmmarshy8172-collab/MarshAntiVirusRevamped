@@ -118,7 +118,7 @@ async function shield(id, on) {
     if (on) {
       const h = require('os').homedir();
       stopRansom = RT.ransom(
-        ['Documents', 'Pictures', 'Desktop'].map(x => path.join(h, x)).filter(fs.existsSync),
+        ['Documents', 'Pictures', 'Desktop', 'Downloads', 'Music', 'Videos'].map(x => path.join(h, x)).filter(fs.existsSync),
         m => evt('threat', 'Possible ransomware activity', m, true)
       );
 
