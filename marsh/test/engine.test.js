@@ -314,6 +314,16 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
     !scanner.shouldAutoQuarantine({ signatureMatch: false, testSample: false, sha256: 'b'.repeat(64), score: 100 }) &&
     !scanner.shouldAutoQuarantine({ signatureMatch: true, testSample: true, sha256: 'c'.repeat(64) }),
     'Only exact definition matches—not heuristics, reputation warnings or EICAR—can auto-quarantine');
+  const junctionTargetDir = path.join(tmp, 'junction-target');
+  const junctionRoot = path.join(tmp, 'junction-scan-root');
+  fs.mkdirSync(junctionTargetDir); fs.mkdirSync(junctionRoot);
+  const junctionTargetFile = path.join(junctionTargetDir, 'known-copy.bin');
+  fs.copyFileSync(known, junctionTargetFile);
+  const junctionPath = path.join(junctionRoot, 'linked-target');
+  fs.symlinkSync(junctionTargetDir, junctionPath, process.platform === 'win32' ? 'junction' : 'dir');
+  const junctionScan = await scanner.scan({ roots: [junctionRoot] });
+  ok(!junctionScan.threats.some(item => path.resolve(item.file).toLowerCase() === path.resolve(junctionTargetFile).toLowerCase()),
+    'Full directory scans do not traverse symbolic links or Windows junctions');
   ok(result.scanned >= 10, 'Scanner processes the requested files');
   ok(!(await scanner.inspect(disguised, { heur: false })), 'Heuristic checks can be disabled independently');
 
