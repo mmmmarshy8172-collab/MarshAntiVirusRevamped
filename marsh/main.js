@@ -119,7 +119,9 @@ async function shield(id, on) {
       const h = require('os').homedir();
       stopRansom = RT.ransom(
         ['Documents', 'Pictures', 'Desktop', 'Downloads', 'Music', 'Videos'].map(x => path.join(h, x)).filter(fs.existsSync),
-        m => evt('threat', 'Possible ransomware activity', m, true)
+        m => evt('threat', 'Possible ransomware activity', m, true),
+        status => evt('warn', 'Ransomware monitor coverage reduced',
+          status.watching + ' folder watcher(s) remain active; ' + status.failed + ' watcher(s) failed. This is a monitoring-coverage warning, not a ransomware verdict.')
       );
 
       const status = stopRansom.status();
