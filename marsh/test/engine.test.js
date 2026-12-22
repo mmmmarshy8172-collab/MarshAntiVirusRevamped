@@ -1042,5 +1042,8 @@ ok(shieldToggleBridge.includes("await call('shield:set', id, v);\n        s[3] =
   shieldToggleBridge.includes('window.health();'),
   'Successful protection toggles update cached shield state and refresh the protection summary');
 
+ok(shieldToggleBridge.includes('health(); refresh(); refreshRealtimeDetails(); refreshRansomDetails();'),
+  'Protection dashboard reads real-time and ransomware watcher status immediately at startup');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });

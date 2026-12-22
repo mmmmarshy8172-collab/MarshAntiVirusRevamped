@@ -237,7 +237,7 @@ window.health = function () {
       } catch (e) { fail(e); s[3] = v ? 0 : 1; sws[i].forEach(x => x.setAttribute('aria-checked', !v)); health(); }
     }));
   });
-  health(); refresh();
+  health(); refresh(); refreshRealtimeDetails(); refreshRansomDetails();
   if (!(await call('app:admin').catch(() => true))) setTimeout(() => toast('Run as administrator to use the firewall, web shield and startup manager'), 1800);
 })();
 
