@@ -1,0 +1,6 @@
+bin/
+obj/
+*.sys
+*.pdb
+*.ilk
+*.log
