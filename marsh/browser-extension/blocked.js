@@ -87,7 +87,7 @@ getBlockedSite().then(blockInfo => {
   siteLabel.textContent = blockedHost || 'Blocked website (address unavailable)';
   if (blockInfo && blockInfo.source === 'local-code-review') {
     const subtitle = document.querySelector('.subtitle');
-    const detail = document.querySelector('.detail p');
+    const detail = document.getElementById('block-detail');
     if (subtitle) subtitle.textContent = 'Marsh independently blocked this page after local code and page-structure inspection.';
     if (detail) {
       const findings = Array.isArray(blockInfo.findings) ? blockInfo.findings.slice(0, 5).join(' ') : '';
