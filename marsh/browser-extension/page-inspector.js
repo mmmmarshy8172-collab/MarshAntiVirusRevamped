@@ -12,6 +12,15 @@
     'github.com', 'google.com', 'instagram.com', 'microsoft.com',
     'netflix.com', 'paypal.com', 'roblox.com', 'steamcommunity.com'
   ]);
+  // These sites are excluded only from typo-domain warnings. Their page code,
+  // forms, frames, and visible content are still inspected.
+  const KNOWN_GOOD_DOMAINS = Object.freeze([
+    'amazon.com', 'apple.com', 'cloudflare.com', 'discord.com', 'dropbox.com',
+    'facebook.com', 'github.com', 'google.com', 'instagram.com', 'microsoft.com',
+    'mozilla.org', 'netflix.com', 'npmjs.com', 'paypal.com', 'python.org',
+    'reddit.com', 'roblox.com', 'stackoverflow.com', 'steamcommunity.com',
+    'wikipedia.org', 'w3.org'
+  ]);
   const COMPOUND_SUFFIXES = new Set(['co.uk', 'org.uk', 'com.au', 'net.au', 'co.nz', 'com.br', 'co.jp', 'co.in']);
 
   function registeredDomain(hostname) {
@@ -41,6 +50,7 @@
     try { hostname = new URL(pageUrl).hostname.toLowerCase().replace(/\\.$/, ''); }
     catch { return null; }
     if (!hostname || hostname.includes(':')) return null;
+    if (KNOWN_GOOD_DOMAINS.some(domain => hostname === domain || hostname.endsWith('.' + domain))) return null;
     const registered = registeredDomain(hostname);
     const label = registered.split('.')[0] || '';
     if (!label || BRAND_DOMAINS.includes(registered)) return null;
@@ -65,6 +75,8 @@
 
   function analyze(snapshot = {}) {
     const pageUrl = safeText(snapshot.pageUrl, 2048);
+    const pageText = safeText(snapshot.pageText, 100000);
+    const links = Array.isArray(snapshot.links) ? snapshot.links.slice(0, 300) : [];
     const scripts = Array.isArray(snapshot.scripts) ? snapshot.scripts.slice(0, MAX_SCRIPTS) : [];
     const forms = Array.isArray(snapshot.forms) ? snapshot.forms.slice(0, MAX_FORMS) : [];
     const frames = Array.isArray(snapshot.frames) ? snapshot.frames.slice(0, MAX_FRAMES) : [];
@@ -108,7 +120,7 @@
     const independentSignals = categories.size;
     const risk = bounded >= 85 && independentSignals >= 2 ? 'block' : bounded >= 65 ? 'high' : bounded >= 35 ? 'review' : 'low';
     return { score: bounded, risk, independentSignals, findings: findings.slice(0, 8),
-      inspected: { scripts: scripts.length, forms: forms.length, frames: frames.length, inlineScriptCharacters: scriptBytes } };
+      inspected: { scripts: scripts.length, forms: forms.length, frames: frames.length, links: links.length, pageTextCharacters: pageText.length, inlineScriptCharacters: scriptBytes } };
   }
   const api = Object.freeze({ analyze, MAX_SCRIPTS, MAX_SCRIPT_CHARS, MAX_FORMS, MAX_FRAMES });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
