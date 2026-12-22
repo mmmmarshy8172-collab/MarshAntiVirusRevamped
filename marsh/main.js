@@ -483,8 +483,6 @@ H('attachments:scan', async files => {
       incomplete: out.incomplete,
       incompleteFiles: out.incompleteFiles,
       errors: out.errors,
-      incomplete: out.incomplete,
-      incompleteFiles: out.incompleteFiles,
       cancelled: out.cancelled,
       ms: out.ms,
       threats
@@ -597,6 +595,8 @@ H('scan:start', async (mode, target) => {
 
     return {
       scanned: out.scanned,
+      incomplete: out.incomplete,
+      incompleteFiles: out.incompleteFiles,
       errors: out.errors,
       cancelled: out.cancelled,
       ms: out.ms,
