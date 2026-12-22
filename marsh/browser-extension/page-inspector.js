@@ -59,6 +59,10 @@
 
     for (const official of BRAND_DOMAINS) {
       const brand = official.split('.')[0];
+      const confusable = label.replace(/[0]/g, 'o').replace(/[1i]/g, 'l').replace(/[3]/g, 'e').replace(/[5]/g, 's').replace(/[7]/g, 't').replace(/[8]/g, 'b');
+      if (label.length >= 5 && label !== brand && confusable === brand) {
+        return { brand, reason: 'The registered domain substitutes visually similar characters for a well-known brand name.' };
+      }
       if (label.length >= 5 && editDistanceAtMostOne(label, brand) === 1) {
         return { brand, reason: 'The registered domain is one character away from a well-known brand domain.' };
       }
