@@ -213,7 +213,7 @@ window.drawQ = async function () {
 drawQ();
 
 /* ---- firewall ---- */
-$('#fw .card h2').textContent = 'Blocked apps';
+$('#fw .card h2').textContent = 'Marsh-managed app rules';
 $('#fw .card h2').after(Object.assign(btn('Block an app…', async () => {
   try { const f = await call('fw:pick'); if (!f) return; await call('fw:block', f); drawRules(); toast('Blocked ' + f.split(/[\\/]/).pop()); } catch (e) { fail(e); }
 }), { style: 'margin-bottom:12px' }));
@@ -229,8 +229,39 @@ window.onNetMode = async i => {
   try {
     if (i === 2 && !(await call('dlg:confirm', 'Turn on Lockdown?', 'All internet access stops until you switch back to Home or Public.'))) return toast('Lockdown cancelled');
     await call('fw:mode', i);
+    await refreshFirewallStatus();
   } catch (e) { fail(e); }
 };
+
+async function refreshFirewallStatus() {
+  const badge = $('#firewallStatusBadge'), summary = $('#firewallStatusSummary'), list = $('#firewallProfiles');
+  if (!badge || !summary || !list) return;
+  badge.textContent = 'Checking'; badge.className = 'pill wr';
+  summary.textContent = 'Reading active Windows Firewall profiles…';
+  list.innerHTML = '';
+  try {
+    const status = await call('fw:status');
+    const profiles = Array.isArray(status.profiles) ? status.profiles : [];
+    const enabled = profiles.filter(profile => profile.enabled).length;
+    badge.textContent = enabled + '/' + profiles.length + ' profiles enabled';
+    badge.className = enabled === profiles.length && profiles.length > 0 ? 'pill ok' : enabled > 0 ? 'pill wr' : 'pill bd';
+    summary.textContent = 'Marsh manages Windows Firewall policies and per-app rules. Windows Firewall performs the actual packet filtering; Marsh does not include a separate kernel firewall engine.';
+    profiles.forEach(profile => {
+      const detail = 'State: ' + (profile.enabled ? 'Enabled' : 'Disabled') +
+        ' · Inbound default: ' + profile.defaultInboundAction +
+        ' · Outbound default: ' + profile.defaultOutboundAction +
+        ' · Logging blocked: ' + (profile.logBlocked ? 'On' : 'Off') +
+        ' · Logging allowed: ' + (profile.logAllowed ? 'On' : 'Off');
+      list.append(itemRow(profile.enabled ? 'shield-check' : 'alert-triangle', profile.name + ' profile', detail));
+    });
+    if (!profiles.length) list.append(Object.assign(document.createElement('p'), { textContent: 'Windows did not return any firewall profiles.' }));
+  } catch (error) {
+    badge.textContent = 'Unavailable'; badge.className = 'pill bd';
+    summary.textContent = 'Windows Firewall status could not be read: ' + (error.message || String(error));
+  }
+}
+$('#firewallRefresh')?.addEventListener('click', refreshFirewallStatus);
+refreshFirewallStatus();
 
 /* ---- native Windows service status ---- */
 async function refreshNativeService() {
