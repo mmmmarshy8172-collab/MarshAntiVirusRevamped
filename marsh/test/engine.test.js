@@ -959,7 +959,7 @@ ok(attachmentScanHandler.length > 0 && !attachmentScanHandler.includes('volumeIn
 
 const firewallToolsSource = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
 const firewallStatusStart = firewallToolsSource.indexOf('async function firewallStatus()');
-const firewallStatusEnd = firewallToolsSource.indexOf('async function netMode(i)', firewallStatusStart);
+const firewallStatusEnd = firewallToolsSource.indexOf('async function firewallSetLogging(', firewallStatusStart);
 const firewallStatusRoutine = firewallStatusStart >= 0 && firewallStatusEnd > firewallStatusStart
   ? firewallToolsSource.slice(firewallStatusStart, firewallStatusEnd) : '';
 const firewallMainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
@@ -988,8 +988,14 @@ ok(firewallMainSource.includes("H('fw:status', () => T.firewallStatus())") &&
   firewallPreloadSource.includes("'fw:status'") &&
   firewallHtmlSource.includes('firewallStatusCard') &&
   firewallBridgeSource.includes("call('fw:status')") &&
-  firewallBridgeSource.includes('Windows Firewall performs the actual packet filtering'),
+  firewallBridgeSource.includes('Windows Firewall performs packet filtering'),
   'Firewall profile status is connected through restricted IPC and the UI accurately identifies the Windows packet-filter engine');
+ok(firewallMainSource.includes("H('fw:logging', (profile, logBlocked, logAllowed) => T.firewallSetLogging(profile, logBlocked, logAllowed))") &&
+  firewallPreloadSource.includes("'fw:logging'") &&
+  firewallBridgeSource.includes("call('fw:logging'") &&
+  firewallBridgeSource.includes('Log blocked traffic') &&
+  firewallBridgeSource.includes('Log allowed traffic'),
+  'Per-profile firewall logging controls are connected through restricted IPC and remain user-triggered');
 
 
 const dashboardShieldSource = fs.readFileSync(path.join(__dirname, '../app/dashboard.js'), 'utf8');
