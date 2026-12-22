@@ -154,7 +154,21 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         if (type && !['javascript', 'ecmascript', 'text/plain', 'application/octet-stream'].some(part => type.includes(part))) throw new Error('Not a script content type.');
         const declared = Number(response.headers.get('content-length') || 0);
         if (declared > 262144) throw new Error('Script exceeds inspection size limit.');
-        const text = (await response.text()).slice(0, 262144);
+        if (!response.body || !response.body.getReader) throw new Error('Streaming response is unavailable.');
+        const reader = response.body.getReader(), chunks = [];
+        let total = 0;
+        try {
+          while (total < 262144) {
+            const part = await reader.read();
+            if (part.done) break;
+            const take = part.value.subarray(0, Math.max(0, 262144 - total));
+            chunks.push(take); total += take.byteLength;
+            if (take.byteLength < part.value.byteLength || total >= 262144) { await reader.cancel(); break; }
+          }
+        } finally { reader.releaseLock(); }
+        const all = new Uint8Array(total); let offset = 0;
+        for (const chunk of chunks) { all.set(chunk, offset); offset += chunk.byteLength; }
+        const text = new TextDecoder('utf-8').decode(all);
         sendResponse({ ok: true, text });
       })
       .catch(error => sendResponse({ ok: false, error: String(error.message || error).slice(0, 160) }))
