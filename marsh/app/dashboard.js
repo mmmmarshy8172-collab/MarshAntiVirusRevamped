@@ -170,8 +170,8 @@ applyL();drawRows();
 
 /* shields and quick switches */
 const shields=[
- ['shield','Selected-folder file monitoring','Watches Downloads, Desktop, Documents and temporary folders while Marsh is running; not system-wide or pre-execution',1],
- ['globe','Browser and web protection','Signed domain blocking plus local page/inline-script indicators in the companion extension; no full network-body or download scanning',1],
+ ['shield','Local-volume file monitoring','Best-effort user-mode observation of discovered fixed and removable drive roots while Marsh runs; not pre-execution interception',1],
+ ['globe','Browser and scam protection','Signed domain blocking, local page and link analysis, and bounded inline/external script inspection; not full network or download scanning',1],
  ['lock','Ransomware activity alerts','Canary and file-change alerts; no guaranteed prevention, process containment or rollback',1],
  ['plug','USB guard','Polls for new removable drives and scans them after detection',1],
  ['cpu','File analysis and ML prototype','Rule-based indicators are active; a validated trained ML model is not installed',1],
