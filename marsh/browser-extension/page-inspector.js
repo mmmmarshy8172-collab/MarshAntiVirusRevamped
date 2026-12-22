@@ -37,6 +37,8 @@
     while (i < a.length && j < b.length) {
       if (a[i] === b[j]) { i++; j++; continue; }
       if (++edits > 1) return 2;
+      // Catch a common typo-squatting pattern: two adjacent characters swapped.
+      if (i + 1 < a.length && j + 1 < b.length && a[i] === b[j + 1] && a[i + 1] === b[j]) { i += 2; j += 2; continue; }
       if (a.length > b.length) i++;
       else if (b.length > a.length) j++;
       else { i++; j++; }
