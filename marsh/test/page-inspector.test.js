@@ -22,5 +22,12 @@ assert.strictEqual(officialBrand.risk, 'low', 'official brand subdomains should 
 const deceptiveSubdomain = Inspector.analyze({ pageUrl: 'https://paypal.evil.example/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(deceptiveSubdomain.risk, 'review', 'brand-name subdomains on unrelated registered domains should trigger review');
 
+const trustedSite = Inspector.analyze({ pageUrl: 'https://docs.microsoft.com/', pageText: 'Account verification', links: [], scripts: [{ src: 'https://cdn.example.test/app.js', text: 'const x = atob("YQ=="); eval(x);' }], forms: [], frames: [] });
+assert.strictEqual(trustedSite.risk, 'review', 'known-good domains suppress typo warnings but do not bypass code inspection');
+assert(trustedSite.inspected.pageTextCharacters > 0, 'visible page text is included in the inspection snapshot');
+assert(trustedSite.inspected.links === 0);
+const trustedSubdomain = Inspector.analyze({ pageUrl: 'https://login.google.com/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(trustedSubdomain.risk, 'low', 'known-good subdomains are excluded from typo warnings');
+
 assert.strictEqual(Inspector.MAX_SCRIPT_CHARS, 1024 * 1024);
 console.log('Browser page-inspector tests passed (synthetic snapshots only).');
