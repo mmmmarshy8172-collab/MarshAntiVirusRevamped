@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Marsh Web Protection",
   "version": "0.5.11",
-  "description": "Signed Marsh threat-domain blocking with local page-structure and inline-script risk indicators.",
+  "description": "Signed threat-domain blocking with bounded post-load local page, link, and inline/external script risk indicators.",
   "permissions": [
     "declarativeNetRequest",
     "storage",
