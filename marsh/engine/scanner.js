@@ -202,7 +202,7 @@ async function inspect(file, opt = {}) {
   const result = {
     file, score: 0, reasons: [], sha256: null, size: 0,
     verdict: 'clean', signatureMatch: false, testSample: false,
-    reputation: null, hashSkipped: false
+    reputation: null, hashSkipped: false, hashSkipReason: null
   };
   const add = (points, reason) => { if (heur) { result.score += points; result.reasons.push(reason); } };
 
@@ -242,8 +242,11 @@ async function inspect(file, opt = {}) {
         result.score = 100;
         result.reasons.push('Exact SHA-256 match in the configured malware definitions');
       }
-    } catch { result.hashSkipped = true; }
-  } else if (doHash) result.hashSkipped = true;
+    } catch { result.hashSkipped = true; result.hashSkipReason = 'SHA-256 could not be completed because the file could not be read consistently.'; }
+  } else if (doHash) {
+    result.hashSkipped = true;
+    result.hashSkipReason = `File size (${stat.size.toLocaleString()} bytes) exceeds the configured SHA-256 scan limit (${maxHashBytes.toLocaleString()} bytes).`;
+  }
   if (body.includes(Buffer.from(EICAR, 'ascii'))) {
     result.testSample = true;
     result.score = Math.max(result.score, 100);
@@ -365,9 +368,10 @@ else if (
   result.malwareBazaar?.known
 ) result.verdict = 'reputation-warning';
 else if (result.score >= 40) result.verdict = 'suspicious';
+else if (result.hashSkipped) result.verdict = 'incomplete';
 else result.verdict = 'clean';
 
-return opt.returnAssessment || result.score >= 40 ? result : null;
+return opt.returnAssessment || result.score >= 40 || result.hashSkipped ? result : null;
 }
 
 // Inspect an entry directly from a bounded ZIP decompression buffer.
@@ -510,7 +514,7 @@ async function scanArchiveFile(file, output, heur) {
   output.archiveEntriesSkipped += result.skipped;
 }
 
-async function scan({ roots, full = false, hash = true, heur = true, vtKey = '', mbKey = '', onProgress, stop = () => false, workers = 4 }) {
+async function scan({ roots, full = false, hash = true, heur = true, vtKey = '', mbKey = '', maxHashBytes = MAX_HASH_BYTES, onProgress, stop = () => false, workers = 4 }) {
   const ctx = { stop, errors: 0 };
   const started = Date.now();
   async function* allFiles() {
@@ -526,16 +530,22 @@ async function scan({ roots, full = false, hash = true, heur = true, vtKey = '',
 
   // Stream paths through workers rather than building a potentially huge array first.
   const iterator = allFiles();
-  const output = { scanned: 0, threats: [], errors: 0, cancelled: false, ms: 0, archiveEntriesInspected: 0, archiveEntriesSkipped: 0 };
+  const output = { scanned: 0, threats: [], incomplete: 0, incompleteFiles: [], errors: 0, cancelled: false, ms: 0, archiveEntriesInspected: 0, archiveEntriesSkipped: 0 };
   const worker = async () => {
     for (;;) {
       if (stop()) { output.cancelled = true; return; }
       const next = await iterator.next();
       if (next.done) return;
       try {
-        const finding = await inspect(next.value, { hash, heur, vtKey, mbKey });
+        const finding = await inspect(next.value, { hash, heur, vtKey, mbKey, maxHashBytes, returnAssessment: true });
         output.scanned++;
-        if (finding) output.threats.push(finding);
+        if (finding && finding.hashSkipped) {
+          output.incomplete++;
+          if (output.incompleteFiles.length < 25) output.incompleteFiles.push({
+            file: next.value, size: finding.size, reason: finding.hashSkipReason || 'The full SHA-256 check was not completed.'
+          });
+        }
+        if (finding && finding.score >= 40) output.threats.push(finding);
         let prefix = null;
         try { prefix = await readPrefix(next.value, 4); } catch {}
         if (!stop() && isZipCandidate(next.value, prefix)) {
