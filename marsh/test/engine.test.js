@@ -915,8 +915,9 @@ ok(!toolGridSource.includes('Password vault') && !toolGridSource.includes('Store
 
 const ransomwareMainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
 ok(ransomwareMainSource.includes("['Documents', 'Pictures', 'Desktop', 'Downloads', 'Music', 'Videos']") &&
-  ransomwareMainSource.includes("m => evt('threat', 'Possible ransomware activity'"),
-  'Ransomware decoys cover common user data folders and produce an explicit alert on tampering');
+  ransomwareMainSource.includes("m => evt('threat', 'Possible ransomware activity'") &&
+  ransomwareMainSource.includes("'Ransomware monitor coverage reduced'"),
+  'Ransomware decoys cover common user data folders, alert on tampering, and report watcher coverage loss separately');
 
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
