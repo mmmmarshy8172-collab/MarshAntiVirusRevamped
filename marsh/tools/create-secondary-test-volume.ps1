@@ -47,7 +47,7 @@ $volume = $partition | Format-Volume -FileSystem NTFS -NewFileSystemLabel 'MARSH
 [pscustomobject]@{
   Status = 'Created and attached'
   Vhdx = $vhd
-  Drive = ($volume.DriveLetter + ':\\')
+  Drive = ($volume.DriveLetter + ':')
   FileSystem = $volume.FileSystem
   SizeGiB = [math]::Round($volume.Size / 1GB, 2)
   Note = 'Disposable secondary test volume. Do not store personal files on it.'
