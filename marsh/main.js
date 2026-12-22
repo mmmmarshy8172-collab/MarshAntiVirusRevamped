@@ -820,7 +820,6 @@ app.on('before-quit', () => {
   try { fw.stop(); } catch {}
   try { stopRansom(); } catch {}
   try { stopUsb(); } catch {}
-  try { V.lock(); } catch {}
 
   store.flush();
 });
@@ -853,7 +852,6 @@ app.whenReady().then(async () => {
     console.error('[MarshAntiVirus] Quarantine initialization failed; data was not replaced:', quarantineInitError);
   }
 
-  V.init(path.join(ud, 'vault.json'));
   createWindow();
   createTray();
 
