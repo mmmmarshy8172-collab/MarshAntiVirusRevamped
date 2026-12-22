@@ -87,6 +87,13 @@
       if (!findings.includes(message)) findings.push(message);
     };
 
+    const visibleText = pageText.toLowerCase();
+    const urgencyTerms = ['account suspended', 'act immediately', 'urgent action required', 'verify now', 'payment failed'];
+    const credentialTerms = ['password', 'sign in', 'log in', 'bank account', 'credit card'];
+    const urgencyHits = urgencyTerms.filter(term => visibleText.includes(term)).length;
+    const credentialHits = credentialTerms.filter(term => visibleText.includes(term)).length;
+    if (urgencyHits > 0 && credentialHits > 0) add(20, 'Page text combines urgent account or payment language with credential or financial prompts.', 'content');
+
     const typo = typoDomainFinding(pageUrl);
     if (typo) add(45, typo.reason + ' Possible impersonation of ' + typo.brand + '.', 'url');
 
