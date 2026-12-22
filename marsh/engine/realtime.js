@@ -119,7 +119,7 @@ function volumeFiles(discoverVolumes, onFile, ignore = () => false, onStatus = (
       for (const item of result.volumes || []) {
         const id = String(item.deviceId || '').toUpperCase();
         const root = item.root;
-        if (!/^[A-Z]:$/i.test(id) || typeof root !== 'string' || !/^[A-Z]:\\\\?$/.test(root)) continue;
+        if (!/^[A-Z]:$/i.test(id) || typeof root !== 'string' || !/^[A-Z]:\\?$/.test(root)) continue;
         const existing = active.get(id);
         if (existing && existing.watcher) continue;
         const state = existing || { deviceId: id, root, driveType: item.driveType, watcher: null, error: null };
