@@ -650,8 +650,12 @@ setTool('Email attachment scanner', 'Scan saved email attachments locally before
   m.body.append(btn('Cancel scan', async () => { try { await call('scan:cancel'); toast('Attachment scan cancellation requested'); } catch (e) { fail(e); } }));
   try {
     const result = await call('attachments:scan', files);
-    m.body.innerHTML = `<p><b>${result.scanned.toLocaleString()}</b> attachment(s) inspected in ${(result.ms / 1000).toFixed(1)} seconds. ${result.errors.toLocaleString()} read errors.</p>`;
-    if (!result.threats.length) m.body.append(Object.assign(document.createElement('p'), { className: 'ok', textContent: 'No suspicious findings were returned. This is not a guarantee that an attachment is safe.' }));
+    m.body.innerHTML = '<p><b>' + result.scanned.toLocaleString() + '</b> attachment(s) inspected in ' + (result.ms / 1000).toFixed(1) + ' seconds. ' + Number(result.incomplete || 0) + ' incomplete hash checks; ' + result.errors.toLocaleString() + ' read errors.</p>';
+    if (!result.threats.length && !result.incomplete && !result.errors) m.body.append(Object.assign(document.createElement('p'), { className: 'ok', textContent: 'No suspicious findings were returned. This is not a guarantee that an attachment is safe.' }));
+    if (result.incomplete || result.errors) {
+      m.body.append(Object.assign(document.createElement('p'), { className: 'wr', textContent: 'Some attachments could not be fully inspected. No finding does not mean those files are safe.' }));
+      for (const item of (result.incompleteFiles || [])) m.body.append(itemRow('alert', item.file, item.reason || 'Full SHA-256 inspection was not completed.'));
+    }
     for (const finding of result.threats) {
       const status = finding.quarantined ? 'Exact signed signature match; quarantined.' : finding.testSample ? 'Harmless antivirus test sample detected.' : 'Review required; heuristic findings are not proof of malware.';
       const row = itemRow(finding.signatureMatch ? 'bug' : 'alert', finding.displayFile || finding.file, `${status} ${finding.reasons.join('; ')}`,
