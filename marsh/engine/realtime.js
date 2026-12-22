@@ -192,7 +192,7 @@ function ransom(directories, onAlert, onStatus = () => {}) {
     // random name and random payload are created for this process session only.
     const file = path.join(directory, CANARY_PREFIX + crypto.randomBytes(8).toString('hex') + '.docx');
     try {
-      const payload = Buffer.concat([Buffer.from('MARSH-SECURITY-DECOY\\0', 'ascii'), crypto.randomBytes(2048)]);
+      const payload = Buffer.concat([Buffer.from('MARSH-SECURITY-DECOY\0', 'ascii'), crypto.randomBytes(2048)]);
       fs.writeFileSync(file, payload, { flag: 'wx', mode: 0o600 });
       const expected = sha(payload);
       if (process.platform === 'win32') execFile('attrib.exe', ['+h', file], { windowsHide: true });
