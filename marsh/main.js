@@ -156,7 +156,7 @@ async function shield(id, on) {
 
         for (const r of out.threats) await handle(r, true);
 
-        evt(out.incomplete || out.errors ? 'warn' : 'info', 'USB scan finished', `${out.scanned} files inspected, ${out.threats.length} findings, ${out.incomplete} incomplete inspections, ${out.errors} read errors`, true);
+        evt(out.incomplete || out.archiveEntriesSkipped || out.errors ? 'warn' : 'info', 'USB scan finished', `${out.scanned} files inspected, ${out.threats.length} findings, ${out.incomplete} incomplete hash checks, ${out.archiveEntriesSkipped} archive entries skipped, ${out.errors} read errors`, true);
       };
 
       runUsbScan().catch(error => evt('warn', 'USB scan failed', `${drive}: ${error.message}`, true));
@@ -475,13 +475,15 @@ H('attachments:scan', async files => {
       });
     }
 
-    evt(threats.length || out.incomplete || out.errors ? 'warn' : 'ok', 'Email attachment scan finished',
-      `${out.scanned} attachments inspected; ${threats.length} findings; ${out.incomplete} incomplete inspections; ${out.errors} read errors`);
+    evt(threats.length || out.incomplete || out.archiveEntriesSkipped || out.errors ? 'warn' : 'ok', 'Email attachment scan finished',
+      `${out.scanned} attachments inspected; ${threats.length} findings; ${out.incomplete} incomplete hash checks; ${out.archiveEntriesSkipped} archive entries skipped; ${out.errors} read errors`);
 
     return {
       scanned: out.scanned,
       incomplete: out.incomplete,
       incompleteFiles: out.incompleteFiles,
+      archiveEntriesSkipped: out.archiveEntriesSkipped,
+      archiveEntriesInspected: out.archiveEntriesInspected,
       errors: out.errors,
       cancelled: out.cancelled,
       ms: out.ms,
@@ -588,15 +590,17 @@ H('scan:start', async (mode, target) => {
     }
 
     evt(
-      threats.length || out.incomplete || out.errors ? 'warn' : 'ok',
+      threats.length || out.incomplete || out.archiveEntriesSkipped || out.errors ? 'warn' : 'ok',
       out.cancelled ? 'Scan cancelled' : 'Scan finished',
-      `${mode}: ${out.scanned} files, ${threats.length} findings, ${out.incomplete} incomplete inspections, ${out.errors} read errors`
+      `${mode}: ${out.scanned} files, ${threats.length} findings, ${out.incomplete} incomplete hash checks, ${out.archiveEntriesSkipped} archive entries skipped, ${out.errors} read errors`
     );
 
     return {
       scanned: out.scanned,
       incomplete: out.incomplete,
       incompleteFiles: out.incompleteFiles,
+      archiveEntriesSkipped: out.archiveEntriesSkipped,
+      archiveEntriesInspected: out.archiveEntriesInspected,
       errors: out.errors,
       cancelled: out.cancelled,
       ms: out.ms,
