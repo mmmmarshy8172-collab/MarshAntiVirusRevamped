@@ -883,5 +883,16 @@ ok(firewallMainSource.includes("H('fw:status', () => T.firewallStatus())") &&
   firewallBridgeSource.includes('Windows Firewall performs the actual packet filtering'),
   'Firewall profile status is connected through restricted IPC and the UI accurately identifies the Windows packet-filter engine');
 
+
+const dashboardShieldSource = fs.readFileSync(path.join(__dirname, '../app/dashboard.js'), 'utf8');
+const bridgeRealtimeSource = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(dashboardShieldSource.includes('Local-volume file monitoring') &&
+  dashboardShieldSource.includes('Best-effort user-mode observation') &&
+  dashboardShieldSource.includes('Browser and scam protection') &&
+  bridgeRealtimeSource.includes("call('realtime:status')") &&
+  bridgeRealtimeSource.includes('events dropped') &&
+  bridgeRealtimeSource.includes('Not pre-execution protection'),
+  'Protection UI reports live real-time coverage and does not describe user-mode watchers as pre-execution interception');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
