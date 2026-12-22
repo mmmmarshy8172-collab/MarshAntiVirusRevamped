@@ -894,5 +894,13 @@ ok(dashboardShieldSource.includes('Local-volume file monitoring') &&
   bridgeRealtimeSource.includes('Not pre-execution protection'),
   'Protection UI reports live real-time coverage and does not describe user-mode watchers as pre-execution interception');
 
+
+const firewallBridgeUi = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+const firewallHtmlUi = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+ok(firewallBridgeUi.includes("$('#rules')?.closest('.card')") &&
+  firewallBridgeUi.includes("appRulesHeading?.after(Object.assign(btn('Block an app…'") &&
+  firewallHtmlUi.indexOf('firewallStatusCard') < firewallHtmlUi.indexOf('id="rules"'),
+  'Firewall profile status and app-rule controls remain in their separate cards');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
