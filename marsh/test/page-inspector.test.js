@@ -29,6 +29,22 @@ assert(credentialExfil.findings.some(x => /unencrypted HTTP/.test(x)));
 const singleCategoryScript = Inspector.analyze({ pageUrl: 'https://news.example.test/', scripts: [{ src: 'data:text/javascript,alert(1)', text: 'const p=atob("YQ==");eval(p);' }], forms: [], frames: [] });
 assert.strictEqual(singleCategoryScript.risk, 'high', 'one evidence category must not auto-block by itself');
 
+const brandImpersonationForm = Inspector.analyze({
+  pageUrl: 'https://support-login.example.test/',
+  pageText: 'PayPal sign in to restore your account',
+  links: [],
+  scripts: [],
+  forms: [{ action: 'https://support-login.example.test/submit', passwordFields: 1, sensitiveFields: 1 }],
+  frames: []
+});
+assert.strictEqual(brandImpersonationForm.risk, 'review', 'unrelated domains presenting a known brand alongside credential forms trigger review');
+assert(brandImpersonationForm.findings.some(x => /mentions paypal while collecting credentials/.test(x)));
+const brandMentionWithoutForm = Inspector.analyze({
+  pageUrl: 'https://news.example.test/',
+  pageText: 'A news article about PayPal',
+  links: [], scripts: [], forms: [], frames: []
+});
+assert.strictEqual(brandMentionWithoutForm.risk, 'low', 'brand mentions without a credential or financial form are not enough to trigger review');
 const typoUrl = Inspector.analyze({ pageUrl: 'https://paypa1.com/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(typoUrl.risk, 'review', 'a one-character brand-domain lookalike should trigger review, not automatic blocking');
 assert(typoUrl.findings.some(x => /Possible impersonation of paypal/.test(x)));

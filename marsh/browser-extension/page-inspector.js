@@ -107,6 +107,22 @@
     const credentialHits = credentialTerms.filter(term => visibleText.includes(term)).length;
     if (urgencyHits > 0 && credentialHits > 0) add(20, 'Page text combines urgent account or payment language with credential or financial prompts.', 'content');
 
+    const sensitiveFormPresent = forms.some(form =>
+      Number(form && form.passwordFields) > 0 || Number(form && form.sensitiveFields) > 0);
+    if (sensitiveFormPresent) {
+      try {
+        const pageDomain = registeredDomain(new URL(pageUrl).hostname);
+        const visibleWords = new Set(visibleText.split(/[^a-z0-9]+/).filter(Boolean));
+        for (const officialDomain of BRAND_DOMAINS) {
+          const brandName = officialDomain.split('.')[0];
+          if (pageDomain !== officialDomain && visibleWords.has(brandName)) {
+            add(35, 'Page content mentions ' + brandName + ' while collecting credentials or financial details on an unrelated domain.', 'brand-impersonation');
+            break;
+          }
+        }
+      } catch {}
+    }
+
     const idnLabel = internationalizedDomainLabel(pageUrl);
     if (idnLabel) add(35, 'The website uses an internationalized (punycode) hostname. Verify the exact domain carefully before entering credentials.', 'url');
 
