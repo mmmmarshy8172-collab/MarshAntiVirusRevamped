@@ -275,7 +275,7 @@ async function refreshFirewallStatus() {
         ' · Outbound default: ' + profile.defaultOutboundAction +
         ' · Logging blocked: ' + (profile.logBlocked ? 'On' : 'Off') +
         ' · Logging allowed: ' + (profile.logAllowed ? 'On' : 'Off');
-      list.append(itemRow(profile.enabled ? 'shield-check' : 'alert-triangle', profile.name + ' profile', detail));
+      list.append(itemRow(profile.enabled ? 'shield' : 'alert', profile.name + ' profile', detail));
     });
     if (!profiles.length) list.append(Object.assign(document.createElement('p'), { textContent: 'Windows did not return any firewall profiles.' }));
   } catch (error) {
