@@ -138,6 +138,29 @@ chrome.webNavigation.onBeforeNavigate.addListener(details => {
 }, { url: [{ schemes: ['http', 'https'] }] });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message && message.type === 'inspect-external-script' && typeof message.url === 'string') {
+    const senderUrl = String(_sender && _sender.url || '');
+    let target, source;
+    try { target = new URL(message.url); source = new URL(senderUrl); } catch { sendResponse({ ok: false, error: 'Invalid script URL.' }); return false; }
+    if (_sender.id !== chrome.runtime.id || !['http:', 'https:'].includes(source.protocol) || !['http:', 'https:'].includes(target.protocol) || target.username || target.password || target.href.length > 2048 || target.hostname === 'localhost' || target.hostname.endsWith('.localhost') || target.hostname === '127.0.0.1' || target.hostname === '::1') {
+      sendResponse({ ok: false, error: 'Script URL is outside inspection policy.' }); return false;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    fetch(target.href, { method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const type = String(response.headers.get('content-type') || '').toLowerCase();
+        if (type && !['javascript', 'ecmascript', 'text/plain', 'application/octet-stream'].some(part => type.includes(part))) throw new Error('Not a script content type.');
+        const declared = Number(response.headers.get('content-length') || 0);
+        if (declared > 262144) throw new Error('Script exceeds inspection size limit.');
+        const text = (await response.text()).slice(0, 262144);
+        sendResponse({ ok: true, text });
+      })
+      .catch(error => sendResponse({ ok: false, error: String(error.message || error).slice(0, 160) }))
+      .finally(() => clearTimeout(timer));
+    return true;
+  }
   if (message && message.type === 'block-suspicious-page') {
     const tabId = _sender && _sender.tab && _sender.tab.id;
     const senderUrl = String(_sender && _sender.url || '');
