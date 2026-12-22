@@ -460,7 +460,13 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   const archivePath = write('samples/nested-archive.zip', outerZip);
   const nestedScan = await scanner.scan({ roots: [archivePath] });
   const nestedFinding = nestedScan.threats.find(item => item.signatureMatch && item.archiveEntry === 'payload.bin');
-  ok(!!nestedFinding && nestedFinding.file === archivePath && nestedFinding.displayFile.includes('nested.zip :: payload.bin') && scanner.shouldAutoQuarantine(nestedFinding), 'Nested ZIP signature matches map to the real archive container with a bounded recursive path');
+  const expectedArchiveHash = crypto.createHash('sha256').update(fs.readFileSync(archivePath)).digest('hex');
+  ok(!!nestedFinding && nestedFinding.file === archivePath &&
+    nestedFinding.displayFile.includes('nested.zip :: payload.bin') &&
+    nestedFinding.sha256 === expectedArchiveHash &&
+    nestedFinding.matchedContentSha256 === knownHash &&
+    scanner.shouldAutoQuarantine(nestedFinding),
+    'Nested ZIP signature matches retain the inner-member hash but use the verified outer-container hash for safe quarantine');
   ok(nestedScan.archiveEntriesInspected >= 2, 'Nested ZIP entries are recursively inspected without extraction');
   const allowArchiveContents = Buffer.from('trusted vendor installer placeholder');
   const allowArchiveHash = crypto.createHash('sha256').update(allowArchiveContents).digest('hex');
