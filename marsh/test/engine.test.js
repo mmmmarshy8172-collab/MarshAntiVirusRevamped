@@ -937,6 +937,16 @@ ok(releaseUpdateSource.includes('compareVersions(metadata.version, app.getVersio
 ok(releaseUpdateSource.includes('setTimeout(() => checkApplicationUpdate(), 8000)') && releaseUpdateSource.includes('setInterval(() => checkApplicationUpdate(), 6 * 60 * 60 * 1000)'), 'Desktop release checker runs after startup and repeats periodically');
 
 
+const attachmentScanMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const attachmentScanStart = attachmentScanMain.indexOf("H('attachments:scan'");
+const attachmentScanEnd = attachmentScanMain.indexOf("H('vpn:list'", attachmentScanStart);
+const attachmentScanHandler = attachmentScanStart >= 0 && attachmentScanEnd > attachmentScanStart
+  ? attachmentScanMain.slice(attachmentScanStart, attachmentScanEnd) : '';
+ok(attachmentScanHandler.length > 0 && !attachmentScanHandler.includes('volumeInventory') &&
+  attachmentScanHandler.includes('incomplete: out.incomplete') &&
+  attachmentScanHandler.includes('incompleteFiles: out.incompleteFiles'),
+  'Attachment scanning returns only its own scan results and reports incomplete file inspections');
+
 const firewallToolsSource = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
 const firewallStatusStart = firewallToolsSource.indexOf('async function firewallStatus()');
 const firewallStatusEnd = firewallToolsSource.indexOf('async function netMode(i)', firewallStatusStart);
