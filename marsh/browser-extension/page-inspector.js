@@ -74,6 +74,13 @@
     return null;
   }
 
+  function internationalizedDomainLabel(rawUrl) {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      return host.split('.').find(label => label.startsWith('xn--')) || null;
+    } catch { return null; }
+  }
+
   function crossOrigin(pageUrl, targetUrl) {
     try { return new URL(targetUrl, pageUrl).origin !== new URL(pageUrl).origin; }
     catch { return false; }
@@ -100,6 +107,9 @@
     const credentialHits = credentialTerms.filter(term => visibleText.includes(term)).length;
     if (urgencyHits > 0 && credentialHits > 0) add(20, 'Page text combines urgent account or payment language with credential or financial prompts.', 'content');
 
+    const idnLabel = internationalizedDomainLabel(pageUrl);
+    if (idnLabel) add(35, 'The website uses an internationalized (punycode) hostname. Verify the exact domain carefully before entering credentials.', 'url');
+
     const typo = typoDomainFinding(pageUrl);
     if (typo) add(45, typo.reason + ' Possible impersonation of ' + typo.brand + '.', 'url');
 
@@ -111,6 +121,9 @@
       try {
         const parsedDestination = new URL(destination, pageUrl);
         const actualHost = parsedDestination.hostname.toLowerCase().replace(/^www\./, '');
+        if (internationalizedDomainLabel(parsedDestination.href)) {
+          add(35, 'A page link leads to an internationalized (punycode) hostname. Verify the exact destination before signing in.', 'url');
+        }
         if (actualHost && !checkedLinkHosts.has(actualHost)) {
           checkedLinkHosts.add(actualHost);
           const destinationTypo = typoDomainFinding(parsedDestination.href);

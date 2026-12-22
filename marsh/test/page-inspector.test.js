@@ -27,6 +27,12 @@ assert(transposedTypoUrl.findings.some(x => /Possible impersonation of paypal/.t
 
 const officialBrand = Inspector.analyze({ pageUrl: 'https://login.paypal.com/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(officialBrand.risk, 'low', 'official brand subdomains should not be flagged');
+const idnPage = Inspector.analyze({ pageUrl: 'https://xn--bcher-kva.de/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(idnPage.risk, 'review', 'punycode hostnames receive a review warning rather than being silently trusted');
+assert(idnPage.findings.some(x => /internationalized \\(punycode\\) hostname/.test(x)));
+const idnLink = Inspector.analyze({ pageUrl: 'https://news.example.test/', links: [{ text: 'Visit account', href: 'https://xn--bcher-kva.de/login' }], scripts: [], forms: [], frames: [] });
+assert.strictEqual(idnLink.risk, 'review', 'punycode links receive a warning even with a generic visible label');
+
 const deceptiveSubdomain = Inspector.analyze({ pageUrl: 'https://paypal.evil.example/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(deceptiveSubdomain.risk, 'review', 'brand-name subdomains on unrelated registered domains should trigger review');
 
