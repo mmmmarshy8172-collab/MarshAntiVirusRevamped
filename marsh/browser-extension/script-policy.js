@@ -34,17 +34,10 @@
     return labels.slice(-(TWO_LABEL_PUBLIC_SUFFIXES.has(lastTwo) ? 3 : 2)).join('.');
   }
 
+  // No public-suffix approximation: cross-host fetching is allowed only
+  // for an exact hostname match or an exact CDN hostname in the allowlist.
   function sameSiteHost(a, b) {
-    const aLabels = a.split('.');
-    const bLabels = b.split('.');
-    const aSuffix = aLabels.slice(-2).join('.');
-    const bSuffix = bLabels.slice(-2).join('.');
-    if (TENANT_SUFFIXES.has(aSuffix) || TENANT_SUFFIXES.has(bSuffix)) {
-      if (aSuffix !== bSuffix) return false;
-      if (aLabels.length < 3 || bLabels.length < 3) return a === b;
-      return aLabels.slice(-3).join('.') === bLabels.slice(-3).join('.');
-    }
-    return registeredDomain(a) === registeredDomain(b);
+    return String(a).toLowerCase() === String(b).toLowerCase();
   }
 
   function trustedCdnHost(host) {

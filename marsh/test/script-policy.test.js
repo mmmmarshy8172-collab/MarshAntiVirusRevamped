@@ -2,11 +2,11 @@
 const assert = require('assert');
 const Policy = require('../browser-extension/script-policy');
 const page = 'https://news.example.org/article';
-assert.strictEqual(Policy.allowedExternalScriptFetch('https://cdn.example.org/app.js', page, 0), true, 'same registered site is permitted');
-assert.strictEqual(Policy.allowedExternalScriptFetch('https://static.news.example.org/app.js', page, 0), true, 'same-site subdomains are permitted');
+assert.strictEqual(Policy.allowedExternalScriptFetch('https://news.example.org/app.js', page, 0), true, 'the exact page hostname is permitted');
+assert.strictEqual(Policy.allowedExternalScriptFetch('https://static.news.example.org/app.js', page, 0), false, 'unrelated subdomains are not assumed to share an owner');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://cdn.jsdelivr.net/npm/app.js', page, 0), true, 'recognized public CDN is permitted');
-assert.strictEqual(Policy.allowedExternalScriptFetch('https://assets.user.pages.dev/app.js', 'https://user.pages.dev/', 0), true, 'a site may use its own tenant subdomain');
-assert.strictEqual(Policy.allowedExternalScriptFetch('https://other.pages.dev/app.js', 'https://user.pages.dev/', 0), false, 'separate shared-hosting tenants are not treated as the same site');
+assert.strictEqual(Policy.allowedExternalScriptFetch('https://assets.user.pages.dev/app.js', 'https://user.pages.dev/', 0), false, 'shared-host subdomains are not assumed to share an owner');
+assert.strictEqual(Policy.allowedExternalScriptFetch('https://user.pages.dev/app.js', 'https://user.pages.dev/', 0), true, 'exact hostname is permitted on shared hosting');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://evil-cdn.example.net/app.js', page, 0), false, 'arbitrary unrelated hosts are not fetched');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://tenant.jsdelivr.net/app.js', page, 0), false, 'unrecognized subdomains of trusted CDN hosts are not fetched');
 assert.strictEqual(Policy.allowedExternalScriptFetch('http://cdn.example.org/app.js', page, 0), false, 'HTTPS pages cannot trigger HTTP script fetches');
