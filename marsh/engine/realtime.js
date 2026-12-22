@@ -177,7 +177,9 @@ function ransom(directories, onAlert, onStatus = () => {}) {
   const watchers = [];
   const canaries = [];
   const timesByDirectory = new Map();
-  let failed = 0, lastAlert = 0, stopped = false;
+  let failed = 0, stopped = false;
+  const lastCanaryAlertByFile = new Map();
+  const lastBurstAlertByDirectory = new Map();
 
   const snapshot = () => ({
     watching: watchers.filter(item => !item.failed && !item.closed).length,
@@ -205,8 +207,9 @@ function ransom(directories, onAlert, onStatus = () => {}) {
         if (changed === path.resolve(file)) {
           let intact = false;
           try { intact = sha(fs.readFileSync(file)) === expected; } catch {}
-          if (!intact && now - lastAlert > 30000) {
-            lastAlert = now;
+          const lastCanaryAlert = lastCanaryAlertByFile.get(changed) || 0;
+          if (!intact && now - lastCanaryAlert > 30000) {
+            lastCanaryAlertByFile.set(changed, now);
             alert('A MarshAntiVirus decoy file was changed or removed in ' + directory);
           }
           return;
@@ -216,8 +219,9 @@ function ransom(directories, onAlert, onStatus = () => {}) {
         history.push(now);
         while (history.length && now - history[0] > 10000) history.shift();
         timesByDirectory.set(key, history);
-        if (history.length > 150 && now - lastAlert > 60000) {
-          lastAlert = now;
+        const lastBurstAlert = lastBurstAlertByDirectory.get(key) || 0;
+        if (history.length > 150 && now - lastBurstAlert > 60000) {
+          lastBurstAlertByDirectory.set(key, now);
           alert('Unusual burst of file changes detected in ' + directory);
         }
       });

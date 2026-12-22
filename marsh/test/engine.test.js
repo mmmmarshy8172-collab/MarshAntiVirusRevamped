@@ -726,6 +726,26 @@ ok(
     'A modified canary is preserved for review rather than silently deleted during shutdown');
   fs.unlinkSync(tamperDecoyPath);
 
+  const multiRansomA = path.join(tmp, 'ransom-multi-a');
+  const multiRansomB = path.join(tmp, 'ransom-multi-b');
+  fs.mkdirSync(multiRansomA); fs.mkdirSync(multiRansomB);
+  const multiRansomAlerts = [];
+  const stopMultiRansom = realtime.ransom([multiRansomA, multiRansomB], message => multiRansomAlerts.push(message));
+  const multiDecoyA = path.join(multiRansomA, fs.readdirSync(multiRansomA).find(name => realtime.isCanaryPath(name)));
+  const multiDecoyB = path.join(multiRansomB, fs.readdirSync(multiRansomB).find(name => realtime.isCanaryPath(name)));
+  fs.writeFileSync(multiDecoyA, 'temporary tamper A');
+  fs.writeFileSync(multiDecoyB, 'temporary tamper B');
+  const multiAlertDeadline = Date.now() + 3000;
+  while (multiRansomAlerts.length < 2 && Date.now() < multiAlertDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  ok(multiRansomAlerts.length >= 2 &&
+    multiRansomAlerts.some(message => message.includes(multiRansomA)) &&
+    multiRansomAlerts.some(message => message.includes(multiRansomB)),
+    'Separate folder canary tampering produces separate alerts without cross-folder throttling');
+  stopMultiRansom();
+  for (const file of [multiDecoyA, multiDecoyB]) fs.unlinkSync(file);
+
   const oldProfile = path.join(tmp, 'old-profile'); fs.mkdirSync(oldProfile);
   fs.writeFileSync(path.join(oldProfile, 'state.json'), JSON.stringify({ stats: { threats: 9, files: 123, scans: 4, defsUpdated: 123456 }, settings: { shields: {} }, log: [] }));
   store.init(oldProfile);
