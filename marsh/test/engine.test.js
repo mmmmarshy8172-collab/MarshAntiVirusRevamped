@@ -688,9 +688,14 @@ ok(
   const legacyDecoy = path.join(ransomDir, '.~marsh-canary.docx'); fs.writeFileSync(legacyDecoy, 'user-owned file');
   const stopRansom = realtime.ransom([ransomDir], () => {});
   const decoyName = fs.readdirSync(ransomDir).find(name => realtime.isCanaryPath(name));
+  const initialRansomStatus = stopRansom.status();
+  ok(initialRansomStatus.watching === 1 && initialRansomStatus.canaries === 1 && initialRansomStatus.failed === 0,
+    'Ransomware monitor reports only live folder watchers and created decoys');
   ok(!!decoyName && fs.readFileSync(legacyDecoy, 'utf8') === 'user-owned file', 'Ransomware monitor creates a fresh unique decoy without adopting an existing file');
   ok(realtime.isCanaryPath(decoyName) && !realtime.isCanaryPath(legacyDecoy), 'Only random Marsh decoy filenames are excluded from normal file scanning');
   stopRansom();
+  const stoppedRansomStatus = stopRansom.status();
+  ok(stoppedRansomStatus.watching === 0 && stoppedRansomStatus.canaries === 1, 'Stopped ransomware monitor no longer reports a live watcher');
   ok(!fs.existsSync(path.join(ransomDir, decoyName)) && fs.existsSync(legacyDecoy), 'Monitor removes only its unchanged session decoy and preserves the pre-existing file');
 
   const oldProfile = path.join(tmp, 'old-profile'); fs.mkdirSync(oldProfile);
