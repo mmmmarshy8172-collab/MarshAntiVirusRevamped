@@ -246,6 +246,9 @@ async function inspect(file, opt = {}) {
   } else if (doHash) {
     result.hashSkipped = true;
     result.hashSkipReason = `File size (${stat.size.toLocaleString()} bytes) exceeds the configured SHA-256 scan limit (${maxHashBytes.toLocaleString()} bytes).`;
+  } else {
+    result.hashSkipped = true;
+    result.hashSkipReason = 'SHA-256 scanning was disabled for this inspection.';
   }
   if (body.includes(Buffer.from(EICAR, 'ascii'))) {
     result.testSample = true;
