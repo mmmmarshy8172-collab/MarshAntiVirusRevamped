@@ -178,6 +178,23 @@
         add(60, 'Inline script combines encoded content with dynamic code execution.', 'script');
       }
       if (/document\.write\s*\([^)]{0,300}unescape\s*\(/i.test(body)) add(35, 'Inline script writes decoded or escaped content directly into the page.', 'script');
+      // A strong static indicator requires all three: password-field access,
+      // value/form-data extraction, and a literal cross-origin network target.
+      // This is a review signal, not proof of credential theft.
+      const readsPasswordField = /(?:input\\s*\\[\\s*type\\s*=\\s*['"]password['"]|type\\s*[:=]\\s*['"]password['"]|password(?:Input|Field))/i.test(body);
+      const readsFieldValue = /(?:\\.value\\b|new\\s+FormData\\s*\\()/i.test(body);
+      if (readsPasswordField && readsFieldValue) {
+        const networkTargets = [];
+        const directRequest = /(?:fetch|sendBeacon|axios\\.(?:post|put))\\s*\\(\\s*['"`]([^'"`]{1,500})['"`]/gi;
+        const xhrRequest = /\\.open\\s*\\(\\s*['"`](?:GET|POST|PUT|PATCH)['"`]\\s*,\\s*['"`]([^'"`]{1,500})['"`]/gi;
+        for (const pattern of [directRequest, xhrRequest]) {
+          let match;
+          while ((match = pattern.exec(body)) && networkTargets.length < 12) networkTargets.push(match[1]);
+        }
+        if (networkTargets.some(target => crossOrigin(pageUrl, target))) {
+          add(45, 'Script may read a password field and send data to a different website; verify the destination.', 'script-exfiltration');
+        }
+      }
       if (scriptBytes >= MAX_SCRIPT_CHARS) break;
     }
     for (const form of forms) {
