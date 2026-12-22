@@ -15,7 +15,7 @@ const ProcessSignals = require('./engine/processSignals');
 const NativeService = require('./engine/nativeServiceClient');
 
 let win, tray, quitting = false, cancel = false, scanning = false, ud, secretStore, quarantineInitError = null;
-const fw = RT.files();
+let stopRealtime = () => {}; 
 let stopRansom = () => {}, stopUsb = () => {};
 
 const send = (ch, d) => {
@@ -84,7 +84,11 @@ async function shield(id, on) {
 
   if (id === 'realtime') {
     if (on) {
-      const status = fw.start(wdirs(), async p => {
+      const inventory = await sc.discoverVolumes({ includeRemovable: true });
+      if (!inventory.ok || !inventory.volumes.length) throw new Error('No accessible fixed or removable volumes were discovered.');
+      stopRealtime();
+      let lastCoverage = '';
+      stopRealtime = RT.volumeFiles(sc.discoverVolumes, async p => {
         const r = await sc.inspect(p, {
           heur: S().shields.heur,
           vtKey: S().vtKey,
@@ -95,12 +99,17 @@ async function shield(id, on) {
         store.save();
 
         if (r && r.score >= 40) await handle(r, true);
-      }, p => sc.isAppPath(p) || RT.isCanaryPath(p));
-
-      if (!status.watching) throw new Error('No supported user folders could be monitored. Real-time monitoring was not enabled.');
-      if (status.failed) evt('warn', 'Partial real-time coverage', `${status.watching} folder watcher(s) started; ${status.failed} folder(s) could not be watched.`);
+      }, p => sc.isAppPath(p) || RT.isCanaryPath(p), status => {
+        const coverage = JSON.stringify(status.volumes);
+        if (coverage !== lastCoverage) {
+          lastCoverage = coverage;
+          const failed = status.volumes.filter(v => !v.watching);
+          evt(failed.length ? 'warn' : 'info', failed.length ? 'Partial volume observation' : 'Volume observation active',
+            `${status.coverage} volume root(s) observed; ${failed.length} unavailable. This is best-effort user-mode monitoring, not complete filesystem or pre-execution protection.`);
+        }
+      });
     } else {
-      fw.stop();
+      stopRealtime();
     }
   } else if (id === 'ransom') {
     stopRansom();
@@ -261,6 +270,7 @@ H('defender:enable-protection', async () => {
 
 H('defender:history', () => T.defenderHistory());
 H('shield:get', () => S().shields);
+H('realtime:status', () => stopRealtime.status ? stopRealtime.status() : { volumes: [], coverage: 0, pending: 0, dropped: 0, inspected: 0, callbackErrors: 0 });
 H('shield:set', (id, on) => shield(id, on));
 H('quar:status', () => ({ available: !quarantineInitError, error: quarantineInitError }));
 H('quar:list', () => Q.list());
@@ -830,7 +840,7 @@ app.on('second-instance', () => {
 app.on('before-quit', () => {
   quitting = true;
 
-  try { fw.stop(); } catch {}
+  try { stopRealtime(); } catch {}
   try { stopRansom(); } catch {}
   try { stopUsb(); } catch {}
 
