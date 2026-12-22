@@ -973,5 +973,12 @@ ok(boundedPageTextSource.includes('document.createTreeWalker') &&
 ok(!boundedPageTextSource.includes('input.value'),
   'Browser inspection does not read values typed into form fields');
 
+const currentInstallDocs = fs.readFileSync(path.join(__dirname, '../README.md'), 'utf8');
+const currentBridgeDocs = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(currentInstallDocs.includes('MarshAntiVirus-Web-Protection-0.5.11.zip') &&
+  currentBridgeDocs.includes('The 0.5.11 installer attempts to install it automatically.') &&
+  !currentBridgeDocs.includes('The 0.5.7 installer attempts to install it automatically.'),
+  'Current installer and extension guidance uses the actual 0.5.11 package version');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
