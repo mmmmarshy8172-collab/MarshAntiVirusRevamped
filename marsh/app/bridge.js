@@ -258,11 +258,27 @@ window.scan = async function (label) {
   try {
     const r = await call('scan:start', mode, custom);
     $('#scanState').textContent = r.cancelled ? 'Cancelled' : 'Finished';
-    $('#scanPath').textContent = `${r.scanned.toLocaleString()} files checked in ${(r.ms / 1000).toFixed(1)} s` + (r.errors ? `, ${r.errors} could not be read` : '');
+    $('#scanPath').textContent = r.scanned.toLocaleString() + ' files checked in ' + (r.ms / 1000).toFixed(1) + ' s' +
+      (r.incomplete ? ', ' + r.incomplete + ' incomplete hash checks' : '') +
+      (r.errors ? ', ' + r.errors + ' could not be read' : '');
     const el = $('#scanRes');
-    if (!r.threats.length) el.innerHTML = '<b class="ok">No suspicious files detected by this scan.</b><p>This result is not a guarantee that the device is clean. Keep Microsoft Defender enabled.</p>';
+    const incompleteCount = Number(r.incomplete || 0), readErrors = Number(r.errors || 0);
+    if (!r.threats.length && (incompleteCount || readErrors)) {
+      el.innerHTML = '<b class="wr">Scan incomplete.</b><p>Some files could not be fully inspected. No finding does not mean those files are safe. Keep Microsoft Defender enabled.</p>' ;
+      const list = document.createElement('div'); list.className = 'list';
+      for (const item of (r.incompleteFiles || [])) list.append(itemRow('alert', item.file, item.reason || 'Full SHA-256 inspection was not completed.'));
+      if (list.childElementCount) el.append(list);
+    } else if (!r.threats.length) el.innerHTML = '<b class="ok">No suspicious files detected by this scan.</b><p>This result is not a guarantee that the device is clean. Keep Microsoft Defender enabled.</p>';
     else {
       el.innerHTML = `<b class="wr">${r.threats.length} finding${r.threats.length > 1 ? 's' : ''}.</b> Exact hash matches are automatically quarantined. Heuristic and reputation results require your review.<div class="list" id="found"></div>`;
+      if (incompleteCount || readErrors) {
+        const note = document.createElement('p'); note.className = 'wr';
+        note.textContent = incompleteCount + ' incomplete hash check(s); ' + readErrors + ' read error(s). Some files need another scan or a different inspection path.';
+        el.append(note);
+      }
+      if (r.incompleteFiles && r.incompleteFiles.length) {
+        for (const item of r.incompleteFiles) el.append(itemRow('alert', item.file, item.reason || 'Full SHA-256 inspection was not completed.'));
+      }
       r.threats.forEach(t => {
         const label = t.signatureMatch ? 'Known hash match' : t.testSample ? 'Harmless test sample' : t.verdict === 'reputation-warning' ? 'Reputation warning' : 'Heuristic warning';
         const row = itemRow(t.quarantined ? 'bug' : 'alert', t.displayFile || t.file, label + ': ' + t.reasons.join('; '), ...(t.quarantined ? [Object.assign(document.createElement('span'), { className: 'pill ok', textContent: 'Quarantined' })]
