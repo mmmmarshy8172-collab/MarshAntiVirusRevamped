@@ -136,7 +136,7 @@ jobs:
           Expand-Archive -LiteralPath $archive -DestinationPath $verify
           $verifiedManifest = Get-Content (Join-Path $verify 'manifest.json') -Raw | ConvertFrom-Json
           if ($verifiedManifest.version -ne $appVersion) { throw 'Packaged browser extension manifest verification failed.' }
-          foreach ($required in @('background.js','rules.js','popup.html','popup.js','popup.css','blocked.html','blocked.css','blocked.js','trusted-definition-key.pem','icons/marsh-16.png','icons/marsh-48.png','icons/marsh-128.png')) {
+          foreach ($required in @('background.js','script-policy.js','rules.js','popup.html','popup.js','popup.css','blocked.html','blocked.css','blocked.js','trusted-definition-key.pem','icons/marsh-16.png','icons/marsh-48.png','icons/marsh-128.png')) {
             if (-not (Test-Path (Join-Path $verify $required))) { throw "Browser extension package is missing $required." }
           }
 
