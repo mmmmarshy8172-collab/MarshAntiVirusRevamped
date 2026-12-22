@@ -1045,5 +1045,12 @@ ok(shieldToggleBridge.includes("await call('shield:set', id, v);\n        s[3] =
 ok(shieldToggleBridge.includes('health(); refresh(); refreshRealtimeDetails(); refreshRansomDetails();'),
   'Protection dashboard reads real-time and ransomware watcher status immediately at startup');
 
+ok(boundedPageTextSource.includes("slice(0, MAX_PAGE_TEXT_CHARS - length).replace(/\\s+/g, ' ').trim()") &&
+  boundedPageTextSource.includes("slice(0, 300 - length).replace(/\\s+/g, ' ').trim()") &&
+  boundedPageTextSource.includes("String(element.getAttribute('src') || '').slice(0, 2048)") &&
+  boundedPageTextSource.includes("String(form.getAttribute('action') || location.href).slice(0, 2048)") &&
+  boundedPageTextSource.includes("String(frame.getAttribute('src') || '').slice(0, 2048)"),
+  'Page text nodes and script/form/frame URL metadata are truncated before analysis');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });

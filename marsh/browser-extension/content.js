@@ -59,7 +59,7 @@
       visited++;
       const parent = node.parentElement;
       if (!parent || (parent.closest && parent.closest('#' + HOST_ID + ',script,style,noscript,template,svg'))) continue;
-      const value = String(node.nodeValue || '').replace(/\s+/g, ' ').trim();
+      const value = String(node.nodeValue || '').slice(0, MAX_PAGE_TEXT_CHARS - length).replace(/\s+/g, ' ').trim();
       if (!value) continue;
       const piece = value.slice(0, MAX_PAGE_TEXT_CHARS - length);
       chunks.push(piece);
@@ -78,7 +78,7 @@
         visited++;
         const parent = node.parentElement;
         if (!parent || (parent.closest && parent.closest('#' + HOST_ID + ',script,style,noscript,template,svg'))) continue;
-        const value = String(node.nodeValue || '').replace(/\s+/g, ' ').trim();
+        const value = String(node.nodeValue || '').slice(0, 300 - length).replace(/\s+/g, ' ').trim();
         if (!value) continue;
         const piece = value.slice(0, 300 - length);
         chunks.push(piece);
@@ -94,7 +94,7 @@
     let remaining = MAX_SCRIPT_CHARS;
     const scripts = [];
     for (const element of Array.from(document.scripts).slice(0, MAX_SCRIPTS)) {
-      const src = element.getAttribute('src') || '';
+      const src = String(element.getAttribute('src') || '').slice(0, 2048);
       const text = src ? '' : String(element.textContent || '').slice(0, remaining);
       remaining = Math.max(0, remaining - text.length);
       scripts.push({ src, text });
@@ -105,14 +105,14 @@
       const passwords = inputs.filter(input => String(input.type || '').toLowerCase() === 'password');
       const financials = inputs.filter(input => {
         const autocomplete = String(input.getAttribute('autocomplete') || '').toLowerCase();
-        const hints = [input.name, input.id, autocomplete, input.getAttribute('placeholder')]
-          .filter(Boolean).join(' ').toLowerCase();
+        const hints = [input.name, input.id, autocomplete, input.getAttribute('placeholder')].map(value => String(value || '').slice(0, 100))
+          .filter(Boolean).join(' ').slice(0, 300).toLowerCase();
         return autocomplete.startsWith('cc-') ||
           /\b(?:card|cvv|cvc|iban|routing|account(?:[ _-]?number)?|credit)\b/.test(hints);
       });
       const sensitive = [...new Set([...passwords, ...financials])];
       return {
-        action: form.getAttribute('action') || location.href,
+        action: String(form.getAttribute('action') || location.href).slice(0, 2048),
         passwordFields: passwords.length,
         sensitiveFields: sensitive.length,
         hiddenPasswordFields: passwords.filter(isHidden).length,
@@ -120,7 +120,7 @@
       };
     });
     const frames = Array.from(document.querySelectorAll('iframe')).slice(0, 100).map(frame => ({
-      src: frame.getAttribute('src') || '', hidden: isHidden(frame), sandbox: frame.hasAttribute('sandbox'), title: frame.getAttribute('title') || ''
+      src: String(frame.getAttribute('src') || '').slice(0, 2048), hidden: isHidden(frame), sandbox: frame.hasAttribute('sandbox'), title: String(frame.getAttribute('title') || '').slice(0, 200)
     }));
     const pageText = readPageText();
     const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 300).map(a => ({ href: String(a.href || '').slice(0, 2048), text: readLinkLabel(a) }));
