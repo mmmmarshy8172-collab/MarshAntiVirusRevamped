@@ -861,5 +861,27 @@ ok(releaseUpdateSource.includes("https://marsh-update-hub.mmmmarshy8172.workers.
 ok(releaseUpdateSource.includes('compareVersions(metadata.version, app.getVersion())') && releaseUpdateSource.includes("comparison > 0"), 'Desktop release checker compares published version against the installed app version');
 ok(releaseUpdateSource.includes('setTimeout(() => checkApplicationUpdate(), 8000)') && releaseUpdateSource.includes('setInterval(() => checkApplicationUpdate(), 6 * 60 * 60 * 1000)'), 'Desktop release checker runs after startup and repeats periodically');
 
+
+const firewallToolsSource = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
+const firewallStatusStart = firewallToolsSource.indexOf('async function firewallStatus()');
+const firewallStatusEnd = firewallToolsSource.indexOf('async function netMode(i)', firewallStatusStart);
+const firewallStatusRoutine = firewallStatusStart >= 0 && firewallStatusEnd > firewallStatusStart
+  ? firewallToolsSource.slice(firewallStatusStart, firewallStatusEnd) : '';
+const firewallMainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const firewallPreloadSource = fs.readFileSync(path.join(__dirname, '../preload.js'), 'utf8');
+const firewallHtmlSource = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
+const firewallBridgeSource = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
+ok(firewallStatusRoutine.includes('Get-NetFirewallProfile') &&
+  firewallStatusRoutine.includes('DefaultInboundAction') &&
+  firewallStatusRoutine.includes('DefaultOutboundAction') &&
+  !/Set-NetFirewallProfile|netsh\\s+advfirewall/.test(firewallStatusRoutine),
+  'Firewall assessment reads active Windows profile policies without changing them');
+ok(firewallMainSource.includes("H('fw:status', () => T.firewallStatus())") &&
+  firewallPreloadSource.includes("'fw:status'") &&
+  firewallHtmlSource.includes('firewallStatusCard') &&
+  firewallBridgeSource.includes("call('fw:status')") &&
+  firewallBridgeSource.includes('Windows Firewall performs the actual packet filtering'),
+  'Firewall profile status is connected through restricted IPC and the UI accurately identifies the Windows packet-filter engine');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
