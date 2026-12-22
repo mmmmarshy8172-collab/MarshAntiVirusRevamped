@@ -29,5 +29,11 @@ assert(trustedSite.inspected.links === 0);
 const trustedSubdomain = Inspector.analyze({ pageUrl: 'https://login.google.com/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(trustedSubdomain.risk, 'low', 'known-good subdomains are excluded from typo warnings');
 
+const mismatchedLink = Inspector.analyze({ pageUrl: 'https://shop.example.test/', pageText: '', links: [{ text: 'https://paypal.com/account', href: 'https://evil.example/collect' }], scripts: [], forms: [], frames: [] });
+assert.strictEqual(mismatchedLink.risk, 'review', 'a URL-like link label pointing at another host triggers review');
+assert(mismatchedLink.findings.some(x => /displays one website address/.test(x)));
+const matchingLink = Inspector.analyze({ pageUrl: 'https://shop.example.test/', links: [{ text: 'https://shop.example.test/account', href: 'https://shop.example.test/account' }], scripts: [], forms: [], frames: [] });
+assert.strictEqual(matchingLink.risk, 'low', 'matching visible link destinations are not flagged');
+
 assert.strictEqual(Inspector.MAX_SCRIPT_CHARS, 1024 * 1024);
 console.log('Browser page-inspector tests passed (synthetic snapshots only).');
