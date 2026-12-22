@@ -613,6 +613,13 @@ ok(
   const restored = await quarantine.restore(item.id);
   ok(fs.readFileSync(restored, 'utf8') === 'quarantine content', 'Quarantine restore authenticates and returns identical bytes');
   ok((await quarantine.list()).length === 0, 'Restore removes the quarantine entry');
+  const archiveBytesBeforeQuarantine = fs.readFileSync(archivePath);
+  const archiveQuarantineItem = await quarantine.add(archivePath, 'nested archive signature match', 100, expectedArchiveHash);
+  ok(!fs.existsSync(archivePath), 'A signature-matched archive container is removed only after its verified container hash is encrypted');
+  const restoredArchivePath = await quarantine.restore(archiveQuarantineItem.id);
+  ok(fs.readFileSync(restoredArchivePath).equals(archiveBytesBeforeQuarantine),
+    'Archive quarantine restores the complete original container byte-for-byte');
+
   const legacyKey = Buffer.from(fs.readFileSync(path.join(qdir, '.key.osprotected'), 'utf8'), 'base64');
   const legacyId = crypto.randomUUID(), legacyIv = crypto.randomBytes(12), legacyPlain = Buffer.from('legacy v1 quarantine entry');
   const legacyCipher = crypto.createCipheriv('aes-256-gcm', legacyKey, legacyIv);
