@@ -70,7 +70,38 @@
     return true;
   }
 
-  const api = Object.freeze({ allowedExternalScriptFetch, registeredDomain, sameSiteHost, trustedCdnHost });
+  function createRateLimiter(maxRequests, windowMs, maxKeys = 2048) {
+    if (!Number.isInteger(maxRequests) || maxRequests < 1 ||
+        !Number.isFinite(windowMs) || windowMs < 1 ||
+        !Number.isInteger(maxKeys) || maxKeys < 1) throw new Error('Invalid rate limiter settings.');
+    const buckets = new Map();
+    function prune(now) {
+      for (const [key, bucket] of buckets) {
+        if (now < bucket.startedAt || now - bucket.startedAt >= windowMs) buckets.delete(key);
+      }
+      while (buckets.size > maxKeys) buckets.delete(buckets.keys().next().value);
+    }
+    function allow(key, now = Date.now()) {
+      if (!Number.isFinite(now)) return false;
+      const id = String(key);
+      prune(now);
+      let bucket = buckets.get(id);
+      if (!bucket || now < bucket.startedAt || now - bucket.startedAt >= windowMs) {
+        bucket = { startedAt: now, count: 0 };
+      }
+      if (bucket.count >= maxRequests) {
+        buckets.set(id, bucket);
+        return false;
+      }
+      bucket.count++;
+      buckets.set(id, bucket);
+      return true;
+    }
+    function reset(key) { buckets.delete(String(key)); }
+    return Object.freeze({ allow, reset });
+  }
+
+  const api = Object.freeze({ allowedExternalScriptFetch, registeredDomain, sameSiteHost, trustedCdnHost, createRateLimiter });
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MarshScriptPolicy = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

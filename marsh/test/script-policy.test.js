@@ -20,4 +20,12 @@ for (const url of [
 ]) assert.strictEqual(Policy.allowedExternalScriptFetch(url, page, 0), false, url);
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://cdn.jsdelivr.net/app.js', page, 2), false, 'subframes cannot ask the worker to fetch arbitrary scripts');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://cdn.jsdelivr.net/app.js', 'not a URL', 0), false);
+const limiter = Policy.createRateLimiter(2, 1000, 4);
+assert.strictEqual(limiter.allow(7, 100), true);
+assert.strictEqual(limiter.allow(7, 200), true);
+assert.strictEqual(limiter.allow(7, 300), false, 'a tab cannot exceed its request budget in one window');
+assert.strictEqual(limiter.allow(8, 300), true, 'rate limits are independent per tab');
+assert.strictEqual(limiter.allow(7, 1100), true, 'the request budget resets after its time window');
+limiter.reset(7);
+assert.strictEqual(limiter.allow(7, 1200), true, 'rate-limit state can be reset for a tab');
 console.log('External script fetch policy tests passed.');

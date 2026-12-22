@@ -1,5 +1,10 @@
 'use strict';
 importScripts('rules.js', 'script-policy.js');
+const scriptFetchPerTabLimiter = MarshScriptPolicy.createRateLimiter(20, 60 * 1000);
+const scriptFetchGlobalLimiter = MarshScriptPolicy.createRateLimiter(120, 60 * 1000);
+const MAX_CONCURRENT_SCRIPT_FETCHES = 8;
+let activeScriptFetches = 0;
+
 
 const ALARM = 'marsh-signed-definitions-refresh';
 const REFRESH_INTERVAL_MINUTES = 30;
@@ -142,7 +147,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const senderUrl = String(_sender && _sender.url || '');
     let target, source;
     try { target = new URL(message.url); source = new URL(senderUrl); } catch { sendResponse({ ok: false, error: 'Invalid script URL.' }); return false; }
-    if (_sender.id !== chrome.runtime.id || !MarshScriptPolicy.allowedExternalScriptFetch(target.href, source.href, _sender.frameId)) {
+    const tabId = Number(_sender && _sender.tab && _sender.tab.id);
+    if (_sender.id !== chrome.runtime.id || !Number.isInteger(tabId) || tabId < 0 ||
+        !MarshScriptPolicy.allowedExternalScriptFetch(target.href, source.href, _sender.frameId)) {
+      sendResponse({ ok: false, error: 'Script URL is outside inspection policy.' }); return false;
+    }
+    if (activeScriptFetches >= MAX_CONCURRENT_SCRIPT_FETCHES ||
+        !scriptFetchPerTabLimiter.allow(tabId) ||
+        !scriptFetchGlobalLimiter.allow('global')) {
+      sendResponse({ ok: false, error: 'External script inspection rate limit reached.' }); return false;
+    }
+    activeScriptFetches++;
       sendResponse({ ok: false, error: 'Script URL is outside inspection policy.' }); return false;
     }
     const controller = new AbortController();
@@ -172,7 +187,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         sendResponse({ ok: true, text });
       })
       .catch(error => sendResponse({ ok: false, error: String(error.message || error).slice(0, 160) }))
-      .finally(() => clearTimeout(timer));
+      .finally(() => { clearTimeout(timer); activeScriptFetches = Math.max(0, activeScriptFetches - 1); });
     return true;
   }
   if (message && message.type === 'block-suspicious-page') {
