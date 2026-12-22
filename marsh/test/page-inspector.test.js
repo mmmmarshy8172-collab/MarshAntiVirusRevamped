@@ -13,5 +13,14 @@ assert(credentialExfil.independentSignals >= 2);
 assert(credentialExfil.findings.some(x => /unencrypted HTTP/.test(x)));
 const singleCategoryScript = Inspector.analyze({ pageUrl: 'https://news.example.test/', scripts: [{ src: 'data:text/javascript,alert(1)', text: 'const p=atob("YQ==");eval(p);' }], forms: [], frames: [] });
 assert.strictEqual(singleCategoryScript.risk, 'high', 'one evidence category must not auto-block by itself');
+
+const typoUrl = Inspector.analyze({ pageUrl: 'https://paypa1.com/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(typoUrl.risk, 'review', 'a one-character brand-domain lookalike should trigger review, not automatic blocking');
+assert(typoUrl.findings.some(x => /Possible impersonation of paypal/.test(x)));
+const officialBrand = Inspector.analyze({ pageUrl: 'https://login.paypal.com/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(officialBrand.risk, 'low', 'official brand subdomains should not be flagged');
+const deceptiveSubdomain = Inspector.analyze({ pageUrl: 'https://paypal.evil.example/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(deceptiveSubdomain.risk, 'review', 'brand-name subdomains on unrelated registered domains should trigger review');
+
 assert.strictEqual(Inspector.MAX_SCRIPT_CHARS, 1024 * 1024);
 console.log('Browser page-inspector tests passed (synthetic snapshots only).');
