@@ -350,7 +350,9 @@ async function refreshFirewallStatus() {
         ' · Inbound default: ' + profile.defaultInboundAction +
         ' · Outbound default: ' + profile.defaultOutboundAction +
         ' · Logging blocked: ' + (profile.logBlocked ? 'On' : 'Off') +
-        ' · Logging allowed: ' + (profile.logAllowed ? 'On' : 'Off');
+        ' · Logging allowed: ' + (profile.logAllowed ? 'On' : 'Off') +
+        ' · Log file: ' + (profile.logFileName || 'Windows default') +
+        ' · Max log size: ' + Number(profile.logMaxSizeKilobytes || 0).toLocaleString() + ' KB';
       const blockedLogging = btn(profile.logBlocked ? 'Turn off blocked logging' : 'Log blocked traffic', async () => {
         try {
           await call('fw:logging', profile.name, !profile.logBlocked, profile.logAllowed);

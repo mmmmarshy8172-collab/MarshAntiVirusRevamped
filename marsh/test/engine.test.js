@@ -994,7 +994,9 @@ ok(firewallMainSource.includes("H('fw:logging', (profile, logBlocked, logAllowed
   firewallPreloadSource.includes("'fw:logging'") &&
   firewallBridgeSource.includes("call('fw:logging'") &&
   firewallBridgeSource.includes('Log blocked traffic') &&
-  firewallBridgeSource.includes('Log allowed traffic'),
+  firewallBridgeSource.includes('Log allowed traffic') &&
+  firewallBridgeSource.includes('Log file: ') &&
+  firewallBridgeSource.includes('Max log size: '),
   'Per-profile firewall logging controls are connected through restricted IPC and remain user-triggered');
 
 
