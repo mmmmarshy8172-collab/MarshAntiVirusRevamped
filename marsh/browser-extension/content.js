@@ -10,6 +10,19 @@
       return element.hidden || style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0 || rect.width < 2 || rect.height < 2;
     } catch { return false; }
   }
+  async function readExternalScripts(scripts) {
+    const output = scripts.map(script => ({ ...script }));
+    let remaining = MAX_SCRIPT_CHARS, inspected = 0;
+    for (let i = 0; i < output.length && inspected < 20 && remaining > 0; i++) {
+      const src = output[i].src;
+      if (!src || /^data:/i.test(src)) continue;
+      let absolute;
+      try { absolute = new URL(src, location.href).href; } catch { continue; }
+      const result = await chrome.runtime.sendMessage({ type: 'inspect-external-script', url: absolute }).catch(() => null);
+      if (result && result.ok && typeof result.text === 'string') { output[i].text = result.text.slice(0, remaining); remaining -= output[i].text.length; inspected++; }
+    }
+    return output;
+  }
   function snapshot() {
     let remaining = MAX_SCRIPT_CHARS;
     const scripts = [];
@@ -27,7 +40,9 @@
     const frames = Array.from(document.querySelectorAll('iframe')).slice(0, 100).map(frame => ({
       src: frame.getAttribute('src') || '', hidden: isHidden(frame), sandbox: frame.hasAttribute('sandbox'), title: frame.getAttribute('title') || ''
     }));
-    return { pageUrl: location.href, scripts, forms, frames };
+    const pageText = String(document.body && document.body.innerText || '').slice(0, 100000);
+    const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 300).map(a => ({ href: a.href, text: String(a.innerText || a.getAttribute('aria-label') || '').slice(0, 300) }));
+    return { pageUrl: location.href, pageText, links, scripts, forms, frames };
   }
   function showWarning(result) {
     if (dismissed || result.score < 35) return;
@@ -57,7 +72,9 @@
   async function runScan() {
     timer = null;
     try {
-      const result = globalThis.MarshPageInspector.analyze(snapshot());
+      const page = snapshot();
+      page.scripts = await readExternalScripts(page.scripts);
+      const result = globalThis.MarshPageInspector.analyze(page);
       if (result.risk === 'block') {
         const response = await chrome.runtime.sendMessage({
           type: 'block-suspicious-page', score: result.score,
