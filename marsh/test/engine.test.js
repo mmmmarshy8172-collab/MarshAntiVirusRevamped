@@ -902,5 +902,10 @@ ok(firewallBridgeUi.includes("$('#rules')?.closest('.card')") &&
   firewallHtmlUi.indexOf('firewallStatusCard') < firewallHtmlUi.indexOf('id="rules"'),
   'Firewall profile status and app-rule controls remain in their separate cards');
 
+
+const toolGridSource = fs.readFileSync(path.join(__dirname, '../app/dashboard.js'), 'utf8');
+ok(!toolGridSource.includes('Password vault') && !toolGridSource.includes('Store logins in an encrypted local vault'),
+  'Excluded password-manager feature is not advertised in the tools grid');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
