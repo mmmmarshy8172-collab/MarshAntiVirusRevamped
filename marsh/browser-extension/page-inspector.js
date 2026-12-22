@@ -21,7 +21,15 @@
     'reddit.com', 'roblox.com', 'stackoverflow.com', 'steamcommunity.com',
     'wikipedia.org', 'w3.org'
   ]);
-  const COMPOUND_SUFFIXES = new Set(['co.uk', 'org.uk', 'com.au', 'net.au', 'co.nz', 'com.br', 'co.jp', 'co.in']);
+  // Keep this list aligned with script-policy.js. It is a bounded fallback,
+  // not a complete Public Suffix List; unknown suffix structures remain a
+  // reason to avoid treating hostnames as verified brand identities.
+  const COMPOUND_SUFFIXES = new Set([
+    'co.uk', 'org.uk', 'gov.uk', 'ac.uk', 'com.au', 'net.au', 'org.au',
+    'edu.au', 'co.nz', 'org.nz', 'com.br', 'com.cn', 'com.sg', 'com.jp',
+    'co.jp', 'co.in', 'firm.in', 'net.in', 'org.in', 'co.za', 'com.mx',
+    'com.tr', 'com.tw', 'com.hk', 'com.ar', 'com.my', 'com.ph', 'com.ng'
+  ]);
 
   function registeredDomain(hostname) {
     const labels = String(hostname || '').toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
