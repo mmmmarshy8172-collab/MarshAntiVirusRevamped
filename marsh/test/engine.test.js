@@ -708,6 +708,24 @@ ok(
   ok(stoppedRansomStatus.watching === 0 && stoppedRansomStatus.canaries === 1, 'Stopped ransomware monitor no longer reports a live watcher');
   ok(!fs.existsSync(path.join(ransomDir, decoyName)) && fs.existsSync(legacyDecoy), 'Monitor removes only its unchanged session decoy and preserves the pre-existing file');
 
+  const ransomTamperDir = path.join(tmp, 'ransom-tamper-folder');
+  fs.mkdirSync(ransomTamperDir);
+  const ransomTamperAlerts = [];
+  const stopTamperMonitor = realtime.ransom([ransomTamperDir], message => ransomTamperAlerts.push(message));
+  const tamperDecoyName = fs.readdirSync(ransomTamperDir).find(name => realtime.isCanaryPath(name));
+  const tamperDecoyPath = path.join(ransomTamperDir, tamperDecoyName);
+  fs.writeFileSync(tamperDecoyPath, 'harmless synthetic tamper fixture');
+  const alertDeadline = Date.now() + 2500;
+  while (!ransomTamperAlerts.length && Date.now() < alertDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 25));
+  }
+  ok(ransomTamperAlerts.some(message => /decoy file was changed or removed/.test(message)),
+    'Changing a Marsh canary in a temporary test folder produces a ransomware activity alert');
+  stopTamperMonitor();
+  ok(fs.existsSync(tamperDecoyPath),
+    'A modified canary is preserved for review rather than silently deleted during shutdown');
+  fs.unlinkSync(tamperDecoyPath);
+
   const oldProfile = path.join(tmp, 'old-profile'); fs.mkdirSync(oldProfile);
   fs.writeFileSync(path.join(oldProfile, 'state.json'), JSON.stringify({ stats: { threats: 9, files: 123, scans: 4, defsUpdated: 123456 }, settings: { shields: {} }, log: [] }));
   store.init(oldProfile);
