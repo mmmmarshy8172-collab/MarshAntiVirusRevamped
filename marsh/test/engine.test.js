@@ -329,6 +329,10 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(hashLimitScan.scanned === 1 && hashLimitScan.incomplete === 1 &&
     hashLimitScan.threats.length === 0 && hashLimitScan.incompleteFiles[0]?.file === hashLimitFile,
     'Files over the configured hash limit are reported as incomplete, never silently counted as clean');
+  const hashDisabledAssessment = await scanner.inspect(hashLimitFile, { hash: false });
+  ok(hashDisabledAssessment?.hashSkipped === true && hashDisabledAssessment.verdict === 'incomplete' &&
+    /SHA-256 scanning was disabled/.test(hashDisabledAssessment.hashSkipReason),
+    'Disabling hashing produces an explicit incomplete result rather than a clean verdict');
   const hashLimitAssessment = await scanner.inspect(hashLimitFile, { maxHashBytes: 1 });
   ok(hashLimitAssessment?.hashSkipped === true && hashLimitAssessment.verdict === 'incomplete' &&
     /exceeds the configured SHA-256 scan limit/.test(hashLimitAssessment.hashSkipReason),
