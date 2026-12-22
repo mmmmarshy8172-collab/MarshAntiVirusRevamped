@@ -10,16 +10,37 @@
       return element.hidden || style.display === 'none' || style.visibility === 'hidden' || Number(style.opacity) === 0 || rect.width < 2 || rect.height < 2;
     } catch { return false; }
   }
+  const MAX_EXTERNAL_SCRIPT_FETCHES = 8, MAX_EXTERNAL_SCRIPT_BYTES = 128 * 1024;
+  const externalScriptCache = new Map();
+  async function fetchExternalScript(url) {
+    if (externalScriptCache.has(url)) return externalScriptCache.get(url);
+    while (externalScriptCache.size >= 32) externalScriptCache.delete(externalScriptCache.keys().next().value);
+    const pending = chrome.runtime.sendMessage({ type: 'inspect-external-script', url })
+      .then(result => {
+        if (result && result.ok && typeof result.text === 'string') return result.text.slice(0, MAX_EXTERNAL_SCRIPT_BYTES);
+        externalScriptCache.delete(url);
+        return '';
+      })
+      .catch(() => { externalScriptCache.delete(url); return ''; });
+    externalScriptCache.set(url, pending);
+    return pending;
+  }
   async function readExternalScripts(scripts) {
     const output = scripts.map(script => ({ ...script }));
-    let remaining = MAX_SCRIPT_CHARS, inspected = 0;
-    for (let i = 0; i < output.length && inspected < 20 && remaining > 0; i++) {
-      const src = output[i].src;
-      if (!src || /^data:/i.test(src)) continue;
-      let absolute;
-      try { absolute = new URL(src, location.href).href; } catch { continue; }
-      const result = await chrome.runtime.sendMessage({ type: 'inspect-external-script', url: absolute }).catch(() => null);
-      if (result && result.ok && typeof result.text === 'string') { output[i].text = result.text.slice(0, remaining); remaining -= output[i].text.length; inspected++; }
+    const inlineBytes = output.reduce((total, script) => total + String(script.text || '').length, 0);
+    let remaining = Math.max(0, MAX_SCRIPT_CHARS - inlineBytes);
+    if (!remaining) return output;
+    const candidates = output.map((script, index) => ({ script, index }))
+      .filter(item => item.script.src && !/^data:/i.test(item.script.src))
+      .slice(0, MAX_EXTERNAL_SCRIPT_FETCHES);
+    const fetched = await Promise.all(candidates.map(async item => ({
+      index: item.index, text: await fetchExternalScript(new URL(item.script.src, location.href).href)
+    })));
+    for (const item of fetched) {
+      if (!item.text || remaining <= 0) continue;
+      const text = item.text.slice(0, remaining);
+      output[item.index].text = text;
+      remaining -= text.length;
     }
     return output;
   }
