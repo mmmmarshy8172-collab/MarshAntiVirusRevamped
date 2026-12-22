@@ -28,8 +28,8 @@ Use an x64 Windows VM with the matching Windows SDK/WDK and Visual Studio C++
 tools installed:
 
 ```powershell
-$project = Join-Path $PWD "marsh\native-driver\MarshFsObserver.vcxproj"
-msbuild $project /m /p:Configuration=Debug /p:Platform=x64
+Set-Location .\marsh\native-driver
+.\build-driver.ps1 -Configuration Debug
 ```
 
 Expected output, if the WDK project toolset resolves correctly:
