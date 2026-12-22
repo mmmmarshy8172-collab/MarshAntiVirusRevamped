@@ -181,12 +181,12 @@
       // A strong static indicator requires all three: password-field access,
       // value/form-data extraction, and a literal cross-origin network target.
       // This is a review signal, not proof of credential theft.
-      const readsPasswordField = /(?:input\\s*\\[\\s*type\\s*=\\s*['"]password['"]|type\\s*[:=]\\s*['"]password['"]|password(?:Input|Field))/i.test(body);
-      const readsFieldValue = /(?:\\.value\\b|new\\s+FormData\\s*\\()/i.test(body);
+      const readsPasswordField = /(?:input\s*\[\s*type\s*=\s*['"]password['"]|type\s*[:=]\s*['"]password['"]|password(?:Input|Field))/i.test(body);
+      const readsFieldValue = /(?:\.value\b|new\s+FormData\s*\()/i.test(body);
       if (readsPasswordField && readsFieldValue) {
         const networkTargets = [];
-        const directRequest = /(?:fetch|sendBeacon|axios\\.(?:post|put))\\s*\\(\\s*['"`]([^'"`]{1,500})['"`]/gi;
-        const xhrRequest = /\\.open\\s*\\(\\s*['"`](?:GET|POST|PUT|PATCH)['"`]\\s*,\\s*['"`]([^'"`]{1,500})['"`]/gi;
+        const directRequest = /(?:fetch|sendBeacon|axios\.(?:post|put))\s*\(\s*['"]([^'"]{1,500})['"]/gi;
+        const xhrRequest = /\.open\s*\(\s*['"](?:GET|POST|PUT|PATCH)['"]\s*,\s*['"]([^'"]{1,500})['"]/gi;
         for (const pattern of [directRequest, xhrRequest]) {
           let match;
           while ((match = pattern.exec(body)) && networkTargets.length < 12) networkTargets.push(match[1]);
