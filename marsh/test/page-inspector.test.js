@@ -6,6 +6,13 @@ assert.strictEqual(clean.risk, 'low'); assert.strictEqual(clean.score, 0);
 const suspiciousScript = Inspector.analyze({ pageUrl: 'https://news.example.test/', scripts: [{ text: 'const p = atob("YQ=="); eval(p);' }], forms: [], frames: [] });
 assert(suspiciousScript.score >= 55);
 assert.strictEqual(suspiciousScript.risk, 'review'); assert(suspiciousScript.findings.some(x => /encoded content/.test(x)));
+const javascriptLink = Inspector.analyze({ pageUrl: 'https://shop.example.test/', links: [{ text: 'Continue', href: 'javascript:void(0)' }], scripts: [], forms: [], frames: [] });
+assert.strictEqual(javascriptLink.risk, 'review', 'javascript URL links trigger a review warning');
+assert(javascriptLink.findings.some(x => /executable javascript:/.test(x)));
+const htmlDataLink = Inspector.analyze({ pageUrl: 'https://shop.example.test/', links: [{ text: 'Open document', href: 'data:text/html,hello' }], scripts: [], forms: [], frames: [] });
+assert.strictEqual(htmlDataLink.risk, 'review', 'HTML data URL links trigger a review warning');
+const scriptActionForm = Inspector.analyze({ pageUrl: 'https://shop.example.test/', links: [], scripts: [], forms: [{ action: 'javascript:void(0)', passwordFields: 0, sensitiveFields: 0 }], frames: [] });
+assert.strictEqual(scriptActionForm.risk, 'review', 'executable form actions are flagged even when the form has no recognized credential fields');
 const paymentExfil = Inspector.analyze({
   pageUrl: 'https://shop.example.test/',
   scripts: [],

@@ -118,6 +118,10 @@
       const label = safeText(link && link.text, 300).trim();
       const destination = safeText(link && link.href, 2048);
       if (!destination) continue;
+      if (/^javascript:/i.test(destination.trim()) || /^data:text\/(?:html|javascript)/i.test(destination.trim())) {
+        add(55, 'A page link uses an executable javascript: or HTML/JavaScript data: URL.', 'link');
+        continue;
+      }
       try {
         const parsedDestination = new URL(destination, pageUrl);
         const actualHost = parsedDestination.hostname.toLowerCase().replace(/^www\./, '');
@@ -154,6 +158,10 @@
     }
     for (const form of forms) {
       if (!form) continue;
+      const action = safeText(form.action, 2048).trim();
+      if (/^javascript:/i.test(action) || /^data:text\/(?:html|javascript)/i.test(action)) {
+        add(55, 'A form uses an executable javascript: or HTML/JavaScript data: action.', 'form');
+      }
       const passwordFields = Number(form.passwordFields) || 0;
       const sensitiveFields = Math.max(passwordFields, Number(form.sensitiveFields) || 0);
       if (sensitiveFields < 1) continue;
