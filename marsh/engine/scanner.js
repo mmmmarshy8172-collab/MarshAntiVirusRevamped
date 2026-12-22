@@ -564,12 +564,42 @@ function quickRoots() {
   return [...new Set(roots)];
 }
 
-function fixedDrives() {
-  return new Promise(resolve => {
-    if (process.platform !== 'win32') return resolve(['/']);
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3").DeviceID'], { windowsHide: true, timeout: 15000 },
-      (error, stdout) => resolve(error ? ['C:\\'] : stdout.split(/\r?\n/).map(x => x.trim()).filter(x => /^[A-Z]:$/i.test(x)).map(x => x + '\\')));
-  });
+function discoverVolumes({ includeRemovable = true } = {}) {
+  if (process.platform !== 'win32') {
+    return Promise.resolve({ ok: true, volumes: [{ deviceId: '/', root: '/', driveType: 3, fileSystem: null, size: null, freeSpace: null }], errors: [] });
+  }
+  const driveTypes = includeRemovable ? '2,3' : '3';
+  const command = [
+    '$types = @(' + driveTypes + ')',
+    '$rows = @(Get-CimInstance Win32_LogicalDisk -ErrorAction Stop | Where-Object { $_.DriveType -in $types } | ForEach-Object { [pscustomobject]@{ deviceId=$_.DeviceID; driveType=[int]$_.DriveType; fileSystem=$_.FileSystem; size=$_.Size; freeSpace=$_.FreeSpace } })',
+    '$rows | ConvertTo-Json -Compress'
+  ].join('; ');
+  return new Promise(resolve => execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', command], {
+    windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024
+  }, (error, stdout, stderr) => {
+    if (error) return resolve({ ok: false, volumes: [], errors: [String(stderr || error.message).slice(0, 500)] });
+    try {
+      const parsed = JSON.parse(stdout.trim() || '[]');
+      const rows = Array.isArray(parsed) ? parsed : [parsed];
+      const volumes = rows.filter(row => row && /^[A-Z]:$/i.test(row.deviceId || '')).map(row => ({
+        deviceId: row.deviceId.toUpperCase(),
+        root: row.deviceId.toUpperCase() + '\\',
+        driveType: Number(row.driveType),
+        fileSystem: row.fileSystem || null,
+        size: row.size == null ? null : Number(row.size),
+        freeSpace: row.freeSpace == null ? null : Number(row.freeSpace)
+      }));
+      resolve({ ok: true, volumes, errors: [] });
+    } catch (parseError) {
+      resolve({ ok: false, volumes: [], errors: ['Could not parse Windows volume inventory: ' + parseError.message] });
+    }
+  }));
 }
 
-module.exports = { scan, inspect, inspectArchiveEntry, quickRoots, fixedDrives, shouldAutoQuarantine, isAppPath, EICAR, MAX_HASH_BYTES, MAX_CONTENT_BYTES, MAX_ARCHIVE_DEPTH, MAX_ARCHIVE_EXPANDED_BYTES };
+function fixedDrives() {
+  return discoverVolumes({ includeRemovable: false }).then(result =>
+    result.ok ? result.volumes.map(volume => volume.root) : []
+  );
+}
+
+module.exports = { scan, inspect, inspectArchiveEntry, quickRoots, fixedDrives, discoverVolumes, shouldAutoQuarantine, isAppPath, EICAR, MAX_HASH_BYTES, MAX_CONTENT_BYTES, MAX_ARCHIVE_DEPTH, MAX_ARCHIVE_EXPANDED_BYTES };
