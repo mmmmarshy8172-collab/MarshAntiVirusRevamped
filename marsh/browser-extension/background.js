@@ -1,5 +1,5 @@
 'use strict';
-importScripts('rules.js');
+importScripts('rules.js', 'script-policy.js');
 
 const ALARM = 'marsh-signed-definitions-refresh';
 const REFRESH_INTERVAL_MINUTES = 30;
@@ -142,7 +142,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     const senderUrl = String(_sender && _sender.url || '');
     let target, source;
     try { target = new URL(message.url); source = new URL(senderUrl); } catch { sendResponse({ ok: false, error: 'Invalid script URL.' }); return false; }
-    if (_sender.id !== chrome.runtime.id || !['http:', 'https:'].includes(source.protocol) || !['http:', 'https:'].includes(target.protocol) || target.username || target.password || target.href.length > 2048 || target.hostname === 'localhost' || target.hostname.endsWith('.localhost') || target.hostname === '127.0.0.1' || target.hostname === '::1') {
+    if (_sender.id !== chrome.runtime.id || !MarshScriptPolicy.allowedExternalScriptFetch(target.href, source.href, _sender.frameId)) {
       sendResponse({ ok: false, error: 'Script URL is outside inspection policy.' }); return false;
     }
     const controller = new AbortController();
@@ -153,17 +153,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         const type = String(response.headers.get('content-type') || '').toLowerCase();
         if (type && !['javascript', 'ecmascript', 'text/plain', 'application/octet-stream'].some(part => type.includes(part))) throw new Error('Not a script content type.');
         const declared = Number(response.headers.get('content-length') || 0);
-        if (declared > 262144) throw new Error('Script exceeds inspection size limit.');
+        if (declared > 131072) throw new Error('Script exceeds inspection size limit.');
         if (!response.body || !response.body.getReader) throw new Error('Streaming response is unavailable.');
         const reader = response.body.getReader(), chunks = [];
         let total = 0;
         try {
-          while (total < 262144) {
+          while (total < 131072) {
             const part = await reader.read();
             if (part.done) break;
-            const take = part.value.subarray(0, Math.max(0, 262144 - total));
+            const take = part.value.subarray(0, Math.max(0, 131072 - total));
             chunks.push(take); total += take.byteLength;
-            if (take.byteLength < part.value.byteLength || total >= 262144) { await reader.cancel(); break; }
+            if (take.byteLength < part.value.byteLength || total >= 131072) { await reader.cancel(); break; }
           }
         } finally { reader.releaseLock(); }
         const all = new Uint8Array(total); let offset = 0;
