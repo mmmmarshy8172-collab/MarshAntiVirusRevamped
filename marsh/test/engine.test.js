@@ -333,6 +333,11 @@ const ok = (condition, message) => { assert(condition, message); passed++; conso
   ok(hashDisabledAssessment?.hashSkipped === true && hashDisabledAssessment.verdict === 'incomplete' &&
     /SHA-256 scanning was disabled/.test(hashDisabledAssessment.hashSkipReason),
     'Disabling hashing produces an explicit incomplete result rather than a clean verdict');
+  const unsupportedArchive = write('samples/unsupported-archive.zip', Buffer.from('This is not a valid ZIP archive, but is named as one.'));
+  const unsupportedArchiveScan = await scanner.scan({ roots: [unsupportedArchive] });
+  ok(unsupportedArchiveScan.scanned === 1 && unsupportedArchiveScan.archiveEntriesSkipped > 0 &&
+    unsupportedArchiveScan.threats.length === 0,
+    'Unsupported archive contents are counted as skipped rather than silently treated as inspected');
   const hashLimitAssessment = await scanner.inspect(hashLimitFile, { maxHashBytes: 1 });
   ok(hashLimitAssessment?.hashSkipped === true && hashLimitAssessment.verdict === 'incomplete' &&
     /exceeds the configured SHA-256 scan limit/.test(hashLimitAssessment.hashSkipReason),
@@ -948,8 +953,9 @@ const attachmentScanHandler = attachmentScanStart >= 0 && attachmentScanEnd > at
   ? attachmentScanMain.slice(attachmentScanStart, attachmentScanEnd) : '';
 ok(attachmentScanHandler.length > 0 && !attachmentScanHandler.includes('volumeInventory') &&
   attachmentScanHandler.includes('incomplete: out.incomplete') &&
-  attachmentScanHandler.includes('incompleteFiles: out.incompleteFiles'),
-  'Attachment scanning returns only its own scan results and reports incomplete file inspections');
+  attachmentScanHandler.includes('incompleteFiles: out.incompleteFiles') &&
+  attachmentScanHandler.includes('archiveEntriesSkipped: out.archiveEntriesSkipped'),
+  'Attachment scanning returns only its own scan results and reports incomplete files and skipped archive entries');
 
 const firewallToolsSource = fs.readFileSync(path.join(__dirname, '../engine/tools.js'), 'utf8');
 const firewallStatusStart = firewallToolsSource.indexOf('async function firewallStatus()');
