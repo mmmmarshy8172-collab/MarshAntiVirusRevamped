@@ -48,7 +48,7 @@
   }
 
   function trustedCdnHost(host) {
-    return [...TRUSTED_SCRIPT_CDNS].some(domain => host === domain || host.endsWith('.' + domain));
+    return TRUSTED_SCRIPT_CDNS.has(host);
   }
 
   function allowedExternalScriptFetch(rawUrl, pageUrl, frameId = 0) {

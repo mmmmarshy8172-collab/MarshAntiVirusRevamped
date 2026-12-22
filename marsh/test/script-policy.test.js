@@ -8,6 +8,7 @@ assert.strictEqual(Policy.allowedExternalScriptFetch('https://cdn.jsdelivr.net/n
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://assets.user.pages.dev/app.js', 'https://user.pages.dev/', 0), true, 'a site may use its own tenant subdomain');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://other.pages.dev/app.js', 'https://user.pages.dev/', 0), false, 'separate shared-hosting tenants are not treated as the same site');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://evil-cdn.example.net/app.js', page, 0), false, 'arbitrary unrelated hosts are not fetched');
+assert.strictEqual(Policy.allowedExternalScriptFetch('https://tenant.jsdelivr.net/app.js', page, 0), false, 'unrecognized subdomains of trusted CDN hosts are not fetched');
 assert.strictEqual(Policy.allowedExternalScriptFetch('http://cdn.example.org/app.js', page, 0), false, 'HTTPS pages cannot trigger HTTP script fetches');
 assert.strictEqual(Policy.allowedExternalScriptFetch('http://cdn.example.org/app.js', 'http://news.example.org/', 0), true, 'HTTP page may inspect same-site HTTP script');
 for (const url of [
