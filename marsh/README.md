@@ -36,7 +36,7 @@ The browser extension blocks domains in valid signed definitions and performs bo
 - If service installation or its authenticated health check fails, setup displays a warning and completes the desktop installation with the existing PowerShell Authenticode fallback available. The app UI reports the native service as disconnected rather than pretending it is active. The service is removed during a true app uninstall and preserved/reinstalled during an app update.
 - Updated the desktop app, browser extension, native service/client file metadata, and separate installer/extension artifact names to version 0.5.8.
 
-- Updated Marsh Web Protection to extension version 0.5.8 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.8.zip` artifact. This ZIP is separate from the desktop installer.
+- Updated Marsh Web Protection to extension version 0.5.8 so its manifest version matches the desktop release. Fixed trailing-dot domain normalization and certificate-thumbprint whitespace normalization, retained Ed25519 verification and anti-rollback checks, and aligned automatic signed-feed refresh to every 30 minutes. The Windows CI build now creates and verifies a separate `dist/MarshAntiVirus-Web-Protection-0.5.11.zip` artifact. This ZIP is separate from the desktop installer.
 
 - Fixed Electron 45+ `safeStorage.decryptStringAsync()` handling: the asynchronous API returns an object containing `result` and `shouldReEncrypt`, not a plain string.
 - Added a shared safeStorage adapter for API credentials and quarantine keys, including validation of decrypted 32-byte quarantine keys and persistence of rotated ciphertext.
@@ -92,20 +92,20 @@ Host the resulting bundle over HTTPS and configure its URL under Tools → Signe
 
 ## Install Marsh Web Protection in Chrome or Edge
 
-The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.8.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.8. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It blocks listed domains only; it is not full webpage phishing/content inspection.
+The browser extension is packaged separately from the Windows installer. Download `MarshAntiVirus-Web-Protection-0.5.8.zip` from the successful GitHub Actions run, extract it, open `chrome://extensions` (Chrome) or `edge://extensions` (Edge), enable **Developer mode**, choose **Load unpacked**, and select the extracted `browser-extension` folder. The manifest version is 0.5.11. On first use, open the extension popup, grant access to the HTTPS signed-definitions host, and press **Enable updates and verify signed definitions**. The extension accepts only bundles signed by its pinned Ed25519 public key and enforces anti-rollback checks. It also performs bounded local page-content and script inspection, with heuristic warning/block decisions. It does not inspect every network response or downloaded file and is not comprehensive phishing or malware detection.
 
 ## Build the Windows installer
 
 1. Generate and pin your own definition key as described above.
 2. Double-click `build.bat` from the `marsh` folder.
 3. The script compiles `MarshProtectionService.exe` and `MarshProtectionClient.exe`, installs dependencies, writes `package-lock.json` if missing, runs `npm audit --audit-level=moderate`, runs `npm test`, runs `npm run check`, and packages the x64 NSIS installer.
-4. The expected output is `dist\MarshAntiVirus-Setup-0.5.8.exe`.
+4. The expected output is `dist\MarshAntiVirus-Setup-0.5.11.exe`.
 
 The first dependency install needs internet access. Keep the generated `package-lock.json` with your release source and use `npm ci` for later reproducible builds. A high/critical audit finding or registry failure stops the release build; do not bypass it for public distribution.
 
 ## Native service installation during setup
 
-The 0.5.8 machine-wide NSIS installer requests administrator elevation and automatically runs the protected `resources\\native-service\\install-service.ps1` script after extracting the service binaries. It validates that the script and binaries are under the fixed Program Files resources directory, applies restrictive ACLs, registers or refreshes `MarshProtectionService` as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running with version 0.5.8.
+The 0.5.11 machine-wide NSIS installer requests administrator elevation and automatically runs the protected `resources\\native-service\\install-service.ps1` script after extracting the service binaries. It validates that the script and binaries are under the fixed Program Files resources directory, applies restrictive ACLs, registers or refreshes `MarshProtectionService` as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and requires the authenticated native client to confirm the service is running with version 0.5.11.
 
 If the service cannot start or fails its authenticated health check, setup displays a warning and completes the desktop installation. The existing scanner remains available and Authenticode uses its PowerShell fallback; the dashboard must continue to show the native service as disconnected. Check Windows Service Control Manager events before retrying the manual repair script:
 
