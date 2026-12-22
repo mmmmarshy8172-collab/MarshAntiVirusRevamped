@@ -24,7 +24,7 @@
   const COMPOUND_SUFFIXES = new Set(['co.uk', 'org.uk', 'com.au', 'net.au', 'co.nz', 'com.br', 'co.jp', 'co.in']);
 
   function registeredDomain(hostname) {
-    const labels = String(hostname || '').toLowerCase().replace(/\\.$/, '').split('.').filter(Boolean);
+    const labels = String(hostname || '').toLowerCase().replace(/\.$/, '').split('.').filter(Boolean);
     if (labels.length < 2) return labels.join('.');
     const suffix2 = labels.slice(-2).join('.');
     return labels.slice(-(COMPOUND_SUFFIXES.has(suffix2) ? 3 : 2)).join('.');
@@ -47,7 +47,7 @@
 
   function typoDomainFinding(pageUrl) {
     let hostname;
-    try { hostname = new URL(pageUrl).hostname.toLowerCase().replace(/\\.$/, ''); }
+    try { hostname = new URL(pageUrl).hostname.toLowerCase().replace(/\.$/, ''); }
     catch { return null; }
     if (!hostname || hostname.includes(':')) return null;
     if (KNOWN_GOOD_DOMAINS.some(domain => hostname === domain || hostname.endsWith('.' + domain))) return null;
@@ -101,12 +101,12 @@
       const src = safeText(script && script.src, 2048);
       const body = safeText(script && script.text, Math.max(0, MAX_SCRIPT_CHARS - scriptBytes));
       scriptBytes += body.length;
-      if (/^data:text\\/(?:javascript|html)/i.test(src)) add(55, 'A script uses an executable data: URL.', 'script');
-      if (/(?:eval\\s*\\(|new\\s+Function\\s*\\()[\\s\\S]{0,500}(?:atob\\s*\\(|fromCharCode\\s*\\()/i.test(body) ||
-          /(?:atob\\s*\\(|fromCharCode\\s*\\()[\\s\\S]{0,500}(?:eval\\s*\\(|new\\s+Function\\s*\\()/i.test(body)) {
+      if (/^data:text\/(?:javascript|html)/i.test(src)) add(55, 'A script uses an executable data: URL.', 'script');
+      if (/(?:eval\s*\(|new\s+Function\s*\()[\s\S]{0,500}(?:atob\s*\(|fromCharCode\s*\()/i.test(body) ||
+          /(?:atob\s*\(|fromCharCode\s*\()[\s\S]{0,500}(?:eval\s*\(|new\s+Function\s*\()/i.test(body)) {
         add(60, 'Inline script combines encoded content with dynamic code execution.', 'script');
       }
-      if (/document\\.write\\s*\\([^)]{0,300}unescape\\s*\\(/i.test(body)) add(35, 'Inline script writes decoded or escaped content directly into the page.', 'script');
+      if (/document\.write\s*\([^)]{0,300}unescape\s*\(/i.test(body)) add(35, 'Inline script writes decoded or escaped content directly into the page.', 'script');
       if (scriptBytes >= MAX_SCRIPT_CHARS) break;
     }
     for (const form of forms) {
