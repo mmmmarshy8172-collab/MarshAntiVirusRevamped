@@ -10,7 +10,7 @@ assert.strictEqual(Policy.allowedExternalScriptFetch('https://user.pages.dev/app
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://evil-cdn.example.net/app.js', page, 0), false, 'arbitrary unrelated hosts are not fetched');
 assert.strictEqual(Policy.allowedExternalScriptFetch('https://tenant.jsdelivr.net/app.js', page, 0), false, 'unrecognized subdomains of trusted CDN hosts are not fetched');
 assert.strictEqual(Policy.allowedExternalScriptFetch('http://cdn.example.org/app.js', page, 0), false, 'HTTPS pages cannot trigger HTTP script fetches');
-assert.strictEqual(Policy.allowedExternalScriptFetch('http://cdn.example.org/app.js', 'http://news.example.org/', 0), true, 'HTTP page may inspect same-site HTTP script');
+assert.strictEqual(Policy.allowedExternalScriptFetch('http://news.example.org/app.js', 'http://news.example.org/', 0), true, 'HTTP page may inspect a script on the exact same hostname');
 for (const url of [
   'http://localhost/a.js', 'http://router/a.js', 'http://127.0.0.1/a.js',
   'http://10.0.0.5/a.js', 'http://[::1]/a.js', 'http://service.local/a.js',
