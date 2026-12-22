@@ -158,8 +158,6 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       sendResponse({ ok: false, error: 'External script inspection rate limit reached.' }); return false;
     }
     activeScriptFetches++;
-      sendResponse({ ok: false, error: 'Script URL is outside inspection policy.' }); return false;
-    }
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     fetch(target.href, { method: 'GET', credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer', signal: controller.signal })
