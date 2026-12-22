@@ -100,10 +100,10 @@
     for (const link of links) {
       const label = safeText(link && link.text, 300).trim();
       const destination = safeText(link && link.href, 2048);
-      if (!label || !destination || !/^(?:https?:\\/\\/)?(?:www\\.)?[a-z0-9.-]+\\.[a-z]{2,}(?:\\/[^\\s]*)?$/i.test(label)) continue;
+      if (!label || !destination || !/^(?:https?:\/\/)?(?:www\.)?[a-z0-9.-]+\.[a-z]{2,}(?:\/[^\s]*)?$/i.test(label)) continue;
       try {
-        const shownHost = new URL(/^https?:\\/\\//i.test(label) ? label : 'https://' + label).hostname.toLowerCase().replace(/^www\\./, '');
-        const actualHost = new URL(destination, pageUrl).hostname.toLowerCase().replace(/^www\\./, '');
+        const shownHost = new URL(/^https?:\/\//i.test(label) ? label : 'https://' + label).hostname.toLowerCase().replace(/^www\./, '');
+        const actualHost = new URL(destination, pageUrl).hostname.toLowerCase().replace(/^www\./, '');
         if (shownHost && actualHost && shownHost !== actualHost) {
           add(35, 'A link displays one website address but directs the visitor to a different host.', 'link');
           break;
