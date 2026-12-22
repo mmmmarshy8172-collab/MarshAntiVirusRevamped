@@ -5,7 +5,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
+const { execFile, execFileSync } = require('child_process');
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
 function files() {
@@ -203,7 +203,9 @@ function ransom(directories, onAlert, onStatus = () => {}) {
       const payload = Buffer.concat([Buffer.from('MARSH-SECURITY-DECOY\0', 'ascii'), crypto.randomBytes(2048)]);
       fs.writeFileSync(file, payload, { flag: 'wx', mode: 0o600 });
       const expected = sha(payload);
-      if (process.platform === 'win32') execFile('attrib.exe', ['+h', file], { windowsHide: true });
+      if (process.platform === 'win32') {
+        try { execFileSync('attrib.exe', ['+h', file], { windowsHide: true, stdio: 'ignore' }); } catch {}
+      }
       canaries.push({ file, expected });
       const record = { watcher: null, failed: false, closed: false };
       const watcher = fs.watch(directory, { recursive: true, persistent: true }, (_eventType, name) => {

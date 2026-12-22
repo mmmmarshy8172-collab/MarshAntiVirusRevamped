@@ -22,9 +22,13 @@ const PlatformSecurity = require('../engine/platformSecurity');
 const DriverAudit = require('../engine/driverAudit');
 const PlistCompat = require('../tools/patch-plist-esm.cjs');
 const { EventEmitter } = require('events');
+const { execFileSync } = require('child_process');
 const MarshRules = require('../browser-extension/rules');
 const zlib = require('zlib');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'marsh-test-'));
+const clearTestCanaryHiddenAttribute = file => {
+  if (process.platform === 'win32') execFileSync('attrib.exe', ['-h', file], { windowsHide: true, stdio: 'ignore' });
+};
 const write = (name, data) => { const file = path.join(tmp, name); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, data); return file; };
 const fakePE = size => Buffer.concat([Buffer.from('MZ'), crypto.randomBytes(size)]);
 function validPEFixture() {
@@ -745,6 +749,7 @@ ok(
   const stopTamperMonitor = realtime.ransom([ransomTamperDir], message => ransomTamperAlerts.push(message));
   const tamperDecoyName = fs.readdirSync(ransomTamperDir).find(name => realtime.isCanaryPath(name));
   const tamperDecoyPath = path.join(ransomTamperDir, tamperDecoyName);
+  clearTestCanaryHiddenAttribute(tamperDecoyPath);
   fs.writeFileSync(tamperDecoyPath, 'harmless synthetic tamper fixture');
   const alertDeadline = Date.now() + 2500;
   while (!ransomTamperAlerts.length && Date.now() < alertDeadline) {
@@ -764,6 +769,8 @@ ok(
   const stopMultiRansom = realtime.ransom([multiRansomA, multiRansomB], message => multiRansomAlerts.push(message));
   const multiDecoyA = path.join(multiRansomA, fs.readdirSync(multiRansomA).find(name => realtime.isCanaryPath(name)));
   const multiDecoyB = path.join(multiRansomB, fs.readdirSync(multiRansomB).find(name => realtime.isCanaryPath(name)));
+  clearTestCanaryHiddenAttribute(multiDecoyA);
+  clearTestCanaryHiddenAttribute(multiDecoyB);
   fs.writeFileSync(multiDecoyA, 'temporary tamper A');
   fs.writeFileSync(multiDecoyB, 'temporary tamper B');
   const multiAlertDeadline = Date.now() + 3000;
