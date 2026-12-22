@@ -236,8 +236,10 @@ window.drawQ = async function () {
 drawQ();
 
 /* ---- firewall ---- */
-$('#fw .card h2').textContent = 'Marsh-managed app rules';
-$('#fw .card h2').after(Object.assign(btn('Block an app…', async () => {
+const appRulesCard = $('#rules')?.closest('.card');
+const appRulesHeading = appRulesCard?.querySelector('h2');
+if (appRulesHeading) appRulesHeading.textContent = 'Marsh-managed app rules';
+appRulesHeading?.after(Object.assign(btn('Block an app…', async () => {
   try { const f = await call('fw:pick'); if (!f) return; await call('fw:block', f); drawRules(); toast('Blocked ' + f.split(/[\\/]/).pop()); } catch (e) { fail(e); }
 }), { style: 'margin-bottom:12px' }));
 async function drawRules() {
