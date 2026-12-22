@@ -907,5 +907,11 @@ const toolGridSource = fs.readFileSync(path.join(__dirname, '../app/dashboard.js
 ok(!toolGridSource.includes('Password vault') && !toolGridSource.includes('Store logins in an encrypted local vault'),
   'Excluded password-manager feature is not advertised in the tools grid');
 
+
+const ransomwareMainSource = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+ok(ransomwareMainSource.includes("['Documents', 'Pictures', 'Desktop', 'Downloads', 'Music', 'Videos']") &&
+  ransomwareMainSource.includes("m => evt('threat', 'Possible ransomware activity'"),
+  'Ransomware decoys cover common user data folders and produce an explicit alert on tampering');
+
 console.log(`\n${passed} checks passed`);
 })().catch(error => { console.error('FAIL', error); process.exit(1); });
