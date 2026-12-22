@@ -1,69 +1,34 @@
-:root {
-  color-scheme: dark;
-  --ink: #eaf6f2;
-  --dim: #9fc0b6;
-  --mint: #6ef2b5;
-  --glass: rgba(234,246,242,.07);
-  --line: rgba(234,246,242,.22);
-  --shadow: rgba(0,0,0,.42);
-}
-* { box-sizing: border-box; }
-html { min-height: 100%; }
-body {
-  margin: 0; min-height: 100vh; overflow-x: hidden; position: relative;
-  display: grid; place-items: center; padding: 34px 22px;
-  color: var(--ink); font: 16px/1.5 Nunito, "Segoe UI", system-ui, sans-serif;
-  background: linear-gradient(135deg,#000 0%,#101012 52%,#10251e 100%);
-}
-.ambient { position: fixed; width: 440px; height: 440px; border-radius: 50%; pointer-events: none; filter: blur(85px); opacity: .2; }
-.ambient-one { top: -230px; left: 8%; background: #42e7a0; }
-.ambient-two { right: -250px; bottom: -240px; background: #65a9b8; }
-.shell { width: min(100%, 760px); position: relative; z-index: 1; }
-.brand { display:flex; align-items:center; gap:13px; margin:0 4px 22px; }
-.brand img { width:48px; height:48px; object-fit:contain; filter:drop-shadow(0 0 9px #fff3); }
-.brand-name { font:600 21px/1 "Trebuchet MS",system-ui,sans-serif; letter-spacing:.05em; }
-.brand-name small { display:block; margin-top:5px; color:var(--dim); font:800 9px/1 Nunito,system-ui,sans-serif; letter-spacing:.2em; }
-.live { margin-left:auto; display:flex; align-items:center; gap:8px; color:var(--mint); font-size:10px; font-weight:800; letter-spacing:.13em; }
-.live i,.detail-dot { width:8px; height:8px; border-radius:50%; background:var(--mint); box-shadow:0 0 13px #6ef2b599; }
-.glass-panel {
-  position:relative; overflow:hidden; padding:clamp(26px,6vw,58px);
-  background:rgba(234,246,242,.065); border:1px solid var(--line); border-radius:32px;
-  box-shadow:inset 1px 1px 1px rgba(255,255,255,.5),inset -1px -1px 1px rgba(255,255,255,.12),inset 0 0 28px rgba(255,255,255,.055),0 24px 70px var(--shadow);
-  -webkit-backdrop-filter:blur(18px) saturate(175%); backdrop-filter:blur(18px) saturate(175%);
-}
-.glass-panel::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; background:radial-gradient(360px at 15% 0%,rgba(255,255,255,.13),transparent 72%); }
-.glass-panel > * { position:relative; z-index:1; }
-.topline { display:flex; align-items:center; gap:10px; color:var(--mint); font-size:11px; font-weight:800; letter-spacing:.17em; }
-.shield { display:grid; place-items:center; width:38px; height:38px; border-radius:14px; color:#06251b; font-size:21px; font-weight:900; background:linear-gradient(135deg,#b8ffda,#55dba0); box-shadow:inset 0 1px 2px #fff9,0 5px 18px #43d99b33; }
-.eyebrow { margin:30px 0 8px; color:var(--dim); font-size:11px; font-weight:800; letter-spacing:.2em; }
-h1 { margin:0; font:800 clamp(43px,8vw,76px)/.99 "Trebuchet MS","Segoe UI",sans-serif; letter-spacing:-.035em; }
-h1 span { color:var(--mint); text-shadow:0 0 30px #6ef2b522; }
-.subtitle { max-width:540px; margin:18px 0 30px; color:#c2d5cd; font-size:17px; }
-.site-card { display:flex; align-items:center; gap:14px; min-width:0; padding:17px; border-radius:20px; background:rgba(255,255,255,.075); border:1px solid rgba(255,255,255,.16); box-shadow:inset 1px 1px 1px #fff3,inset 0 0 18px #fff1; }
-.site-icon { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:14px; background:rgba(255,255,255,.1); color:var(--mint); font-size:23px; }
-.site-copy { flex:1; min-width:0; }
-.site-label { display:block; margin-bottom:3px; color:var(--dim); font-size:9px; font-weight:800; letter-spacing:.17em; }
-.site-copy strong { display:block; overflow-wrap:anywhere; font-size:15px; }
-.blocked-pill { flex:none; padding:5px 10px; border-radius:99px; color:#ffb5bd; background:rgba(255,122,138,.12); border:1px solid rgba(255,122,138,.27); font-size:9px; font-weight:900; letter-spacing:.1em; }
-.detail { display:flex; align-items:flex-start; gap:11px; margin:22px 2px 24px; }
-.detail-dot { flex:none; margin-top:7px; }
-.detail p { color:var(--dim); font-size:13px; line-height:1.65; }
-button { width:100%; display:flex; align-items:center; justify-content:center; gap:12px; padding:16px 20px; border:1px solid rgba(255,255,255,.35); border-radius:18px; color:#06251b; background:linear-gradient(135deg,#b6fbd5,#62dca4); box-shadow:inset 0 1.5px 1px #fff,0 10px 25px #0004; font:800 15px Nunito,system-ui,sans-serif; cursor:pointer; transition:transform .2s,filter .2s; }
-button:hover { transform:translateY(-2px); filter:brightness(1.06); }
-button:active { transform:scale(.985); }
-button:focus-visible { outline:2px solid var(--mint); outline-offset:4px; }
-.footnote { margin:17px 0 0; color:#82978e; font-size:11px; line-height:1.6; }
-footer { display:flex; justify-content:space-between; gap:12px; margin:18px 5px 0; color:#6f887d; font-size:9px; font-weight:800; letter-spacing:.14em; }
-@media(max-width:520px) { body{padding:22px 14px}.live{font-size:8px}.brand img{width:42px;height:42px}.glass-panel{border-radius:25px}.site-card{flex-wrap:wrap}.blocked-pill{margin-left:56px}footer{font-size:8px} }
-@media(prefers-reduced-motion:reduce) { *,*::before,*::after{transition:none!important;animation:none!important} }
-
-
-.ai-card { margin:20px 0 4px; padding:18px 20px; border-radius:20px; background:rgba(110,242,181,.065); border:1px solid rgba(110,242,181,.2); box-shadow:inset 1px 1px 1px rgba(255,255,255,.2),inset 0 0 18px rgba(255,255,255,.025); }
-.ai-heading { display:flex; justify-content:space-between; gap:12px; color:var(--mint); font-size:9px; font-weight:900; letter-spacing:.15em; }
-.ai-heading span:last-child { color:var(--dim); text-align:right; }
-.ai-card h2 { margin:12px 0 5px; font:800 22px/1.2 "Trebuchet MS",system-ui,sans-serif; }
-.ai-card p { color:var(--dim); font-size:12px; line-height:1.6; }
-.ai-card ul { margin:10px 0 0; padding-left:18px; color:#c6d8d0; font-size:11px; line-height:1.6; }
-.ai-card li { margin:3px 0; }
-.ai-card .ai-confidence { margin-top:10px; color:var(--mint); font-size:10px; font-weight:800; }
-.ai-card .ai-disclaimer { margin-top:12px; color:#82978e; font-size:10px; }
+:root{color-scheme:dark;--ink:#f5f8f6;--muted:#aab9b2;--mint:#a6efd0;--line:rgba(255,255,255,.18)}
+*{box-sizing:border-box}
+html{min-height:100%;background:#090c0b}
+body{margin:0;min-height:100vh;padding:38px 20px;display:grid;place-items:center;color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif;background:radial-gradient(ellipse at 50% 0%,rgba(155,232,201,.14),transparent 45%),linear-gradient(145deg,#080a09,#111816 58%,#090d0b)}
+.page{width:min(100%,590px)}
+.brand{text-align:center;margin:0 0 25px}
+.brand img{display:block;width:76px;height:76px;object-fit:contain;margin:0 auto 15px;filter:drop-shadow(0 9px 24px rgba(171,241,212,.16))}
+.brand h1{margin:0;color:#fff;font-size:clamp(27px,5vw,39px);font-weight:620;letter-spacing:-.055em;line-height:1.13}
+.brand p{margin:7px 0 0;color:var(--muted);font-size:10px;letter-spacing:.17em;text-transform:uppercase}
+.glass{border:1px solid var(--line);border-radius:25px;background:linear-gradient(145deg,rgba(255,255,255,.105),rgba(255,255,255,.035));box-shadow:inset 0 1px rgba(255,255,255,.17),inset 0 0 28px rgba(255,255,255,.025),0 24px 65px rgba(0,0,0,.35);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%)}
+.intro{padding:clamp(22px,5vw,36px)}
+.status{display:flex;align-items:center;gap:10px;color:var(--mint);font-size:10px;font-weight:750;letter-spacing:.15em}
+.status-icon{display:grid;place-items:center;width:29px;height:29px;border:1px solid rgba(166,239,208,.38);border-radius:50%;background:rgba(166,239,208,.1);font-size:15px}
+.subtitle{margin:18px 0 21px;color:#d4dfd9;font-size:15px}
+.site{padding:15px 16px;border:1px solid rgba(255,255,255,.13);border-radius:15px;background:rgba(255,255,255,.045)}
+.site-label{display:block;margin-bottom:5px;color:var(--muted);font-size:9px;font-weight:750;letter-spacing:.14em}
+.site strong{display:block;overflow-wrap:anywhere;color:#fff;font-size:14px;font-weight:600}
+.ai{margin-top:14px;padding:16px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:rgba(255,255,255,.035)}
+.ai-heading{display:flex;justify-content:space-between;gap:12px;color:var(--mint);font-size:9px;font-weight:750;letter-spacing:.13em}
+.ai-heading span:last-child{color:var(--muted);text-align:right}
+.ai h2{margin:10px 0 5px;color:#f5f8f6;font-size:17px;font-weight:620;letter-spacing:-.02em}
+.ai p{margin:5px 0;color:#b8c5bf;font-size:12px;line-height:1.6}
+.ai ul{margin:9px 0 0;padding-left:18px;color:#cbd8d1;font-size:11px;line-height:1.6}
+.ai li{margin:3px 0}.ai .ai-confidence{color:var(--mint);font-size:10px;font-weight:650}
+.ai .disclaimer{margin-top:11px;color:#82918a;font-size:10px}
+.detail{display:flex;align-items:flex-start;gap:10px;margin:18px 2px;color:#b4c2bb;font-size:12px;line-height:1.6}
+.detail-dot{flex:none;width:7px;height:7px;margin-top:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 12px rgba(166,239,208,.5)}
+button{width:100%;min-height:45px;margin-top:5px;padding:12px 18px;border:1px solid rgba(255,255,255,.22);border-radius:14px;color:#f6faf7;background:rgba(255,255,255,.09);box-shadow:inset 0 1px rgba(255,255,255,.13);font:650 12px "Segoe UI",system-ui,sans-serif;cursor:pointer;transition:background .18s,border-color .18s}
+button:hover{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.34)}
+button:active{transform:translateY(1px)}button:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.footnote{margin:12px 1px 0;color:#82918a;font-size:10px;line-height:1.55}
+footer{margin:17px 0 0;text-align:center;color:#718078;font-size:9px;font-weight:650;letter-spacing:.16em}
+@media(max-width:520px){body{padding:25px 14px}.brand img{width:64px;height:64px}.intro{border-radius:20px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
