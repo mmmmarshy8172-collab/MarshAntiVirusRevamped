@@ -125,10 +125,32 @@ async function refresh() {
 }
 $('#refreshDashboard')?.addEventListener('click', () => refresh().catch(fail));
 
-M.on('event', e => { refresh(); window.drawQ(); toast(e.title); });
+M.on('event', e => { refresh(); window.drawQ(); toast(e.title); refreshRealtimeDetails(); });
 
 /* ---- shields ---- */
 const SID = ['realtime', 'web', 'ransom', 'usb', 'heur'];
+async function refreshRealtimeDetails() {
+  const small = $('#shields .item')[0]?.querySelector('small');
+  if (!small) return;
+  try {
+    const status = await call('realtime:status');
+    const volumes = Array.isArray(status.volumes) ? status.volumes : [];
+    const enabled = Array.isArray(shields) && !!shields[0]?.[3];
+    if (!enabled) {
+      small.textContent = 'Off. No Marsh real-time file observation is active; keep Windows Defender real-time protection enabled.';
+      return;
+    }
+    const watching = Number(status.coverage || 0);
+    const failed = volumes.filter(volume => !volume.watching).length;
+    small.textContent = 'Best-effort user-mode observation: ' + watching + '/' + volumes.length +
+      ' drive roots watched; ' + Number(status.inspected || 0).toLocaleString() +
+      ' files inspected; ' + Number(status.dropped || 0).toLocaleString() +
+      ' events dropped; ' + failed + ' watcher(s) unavailable. Not pre-execution protection.';
+  } catch (error) {
+    small.textContent = 'Monitoring status unavailable. Coverage is not guaranteed; keep Windows Defender real-time protection enabled.';
+  }
+}
+
 window.health = function () {
   const live = shields.filter(s => !s.na), off = live.filter(s => !s[3]).length, on = live.length - off;
   const allSwitchesOn = live.length > 0 && off === 0;
@@ -154,6 +176,7 @@ window.health = function () {
           if (!approved) { s[3] = 0; sws[i].forEach(x => x.setAttribute('aria-checked', 'false')); health(); return; }
         }
         await call('shield:set', id, v);
+        if (id === 'realtime') await refreshRealtimeDetails();
       } catch (e) { fail(e); s[3] = v ? 0 : 1; sws[i].forEach(x => x.setAttribute('aria-checked', !v)); health(); }
     }));
   });
