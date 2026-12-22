@@ -1,7 +1,5 @@
 #include <fltKernel.h>
 
-#pragma prefast(disable: __WARNING_ENCODE_MEMBER_FUNCTION_POINTER, "No member-function pointers are used in this C driver.")
-
 static PFLT_FILTER gFilter = NULL;
 static volatile LONG gCreateCallbackCount = 0;
 
@@ -53,15 +51,12 @@ MarshFilterUnload(_In_ FLT_FILTER_UNLOAD_FLAGS Flags)
     UNREFERENCED_PARAMETER(Flags);
 
     /*
-     * Filter Manager invokes this callback as part of orderly filter unload.
+     * Filter Manager owns unregistering the filter after this callback
+     * returns success. Do not call FltUnregisterFilter from this callback.
      * No worker threads, queues, ports, or separately allocated state exist
      * in this first-stage prototype.
      */
-    if (gFilter != NULL) {
-        FltUnregisterFilter(gFilter);
-        gFilter = NULL;
-    }
-
+    UNREFERENCED_PARAMETER(gFilter);
     return STATUS_SUCCESS;
 }
 
