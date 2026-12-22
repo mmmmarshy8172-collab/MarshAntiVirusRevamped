@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const INVOKE_CHANNELS = new Set([
   'stats', 'log', 'settings:get', 'settings:set', 'app:admin', 'native-service:status', 'security:posture',
   'drivers:audit',
-  'shield:get', 'shield:set', 'quar:status', 'quar:list', 'quar:add', 'quar:restore', 'quar:delete',
+  'shield:get', 'shield:set', 'realtime:status', 'quar:status', 'quar:list', 'quar:add', 'quar:restore', 'quar:delete',
   'dlg:confirm', 'dlg:target', 'dlg:files', 'scan:cancel', 'scan:start',
   'tools:junk', 'tools:shred', 'tools:startup', 'tools:startupSet', 'tools:pwned', 'defender:status',
   'defs:signed', 'fw:status', 'fw:mode', 'fw:list', 'fw:block', 'fw:pick', 'fw:unblock',
