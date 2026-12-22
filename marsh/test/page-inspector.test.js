@@ -64,6 +64,15 @@ assert(idnPage.findings.some(x => /internationalized \(punycode\) hostname/.test
 const idnLink = Inspector.analyze({ pageUrl: 'https://news.example.test/', links: [{ text: 'Visit account', href: 'https://xn--bcher-kva.de/login' }], scripts: [], forms: [], frames: [] });
 assert.strictEqual(idnLink.risk, 'review', 'punycode links receive a warning even with a generic visible label');
 
+const typoCountryDomain = Inspector.analyze({ pageUrl: 'https://paypa1.co.za/', scripts: [], forms: [], frames: [] });
+assert.strictEqual(typoCountryDomain.risk, 'review', 'brand lookalikes are checked against the registrable label on multi-part country suffixes');
+assert(typoCountryDomain.findings.some(x => /Possible impersonation of paypal/.test(x)));
+const legitimateSiblingCountryLinks = Inspector.analyze({
+  pageUrl: 'https://news.example.co.za/',
+  links: [{ text: 'https://www.example.co.za/account', href: 'https://shop.example.co.za/account' }],
+  scripts: [], forms: [], frames: []
+});
+assert.strictEqual(legitimateSiblingCountryLinks.risk, 'low', 'sibling hosts under a multi-part public suffix share the correct registrable domain');
 const deceptiveSubdomain = Inspector.analyze({ pageUrl: 'https://paypal.evil.example/', scripts: [], forms: [], frames: [] });
 assert.strictEqual(deceptiveSubdomain.risk, 'review', 'brand-name subdomains on unrelated registered domains should trigger review');
 
