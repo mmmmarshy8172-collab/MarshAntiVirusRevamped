@@ -970,6 +970,9 @@ ok(boundedPageTextSource.includes('document.createTreeWalker') &&
   boundedPageTextSource.includes('readPageText()') &&
   !boundedPageTextSource.includes('document.body && document.body.innerText'),
   'Browser page text collection is bounded by character and text-node counts');
+ok(!boundedPageTextSource.includes('.innerText') && boundedPageTextSource.includes('function readLinkLabel(link)') &&
+  boundedPageTextSource.includes('visited < 100') && boundedPageTextSource.includes("slice(0, 2048)"),
+  'Browser link labels and URLs are collected with per-link bounds rather than unbounded innerText reads');
 ok(!boundedPageTextSource.includes('input.value'),
   'Browser inspection does not read values typed into form fields');
 

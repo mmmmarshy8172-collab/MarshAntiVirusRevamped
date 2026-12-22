@@ -67,6 +67,29 @@
     }
     return chunks.join(' ');
   }
+  function readLinkLabel(link) {
+    try {
+      const walker = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+      const chunks = [];
+      let length = 0, visited = 0;
+      while (length < 300 && visited < 100) {
+        const node = walker.nextNode();
+        if (!node) break;
+        visited++;
+        const parent = node.parentElement;
+        if (!parent || (parent.closest && parent.closest('#' + HOST_ID + ',script,style,noscript,template,svg'))) continue;
+        const value = String(node.nodeValue || '').replace(/\s+/g, ' ').trim();
+        if (!value) continue;
+        const piece = value.slice(0, 300 - length);
+        chunks.push(piece);
+        length += piece.length + 1;
+      }
+      const label = chunks.join(' ').slice(0, 300);
+      return label || String(link.getAttribute('aria-label') || link.getAttribute('title') || '').slice(0, 300);
+    } catch {
+      return String(link.getAttribute('aria-label') || link.getAttribute('title') || '').slice(0, 300);
+    }
+  }
   function snapshot() {
     let remaining = MAX_SCRIPT_CHARS;
     const scripts = [];
@@ -100,7 +123,7 @@
       src: frame.getAttribute('src') || '', hidden: isHidden(frame), sandbox: frame.hasAttribute('sandbox'), title: frame.getAttribute('title') || ''
     }));
     const pageText = readPageText();
-    const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 300).map(a => ({ href: a.href, text: String(a.innerText || a.getAttribute('aria-label') || '').slice(0, 300) }));
+    const links = Array.from(document.querySelectorAll('a[href]')).slice(0, 300).map(a => ({ href: String(a.href || '').slice(0, 2048), text: readLinkLabel(a) }));
     return { pageUrl: location.href, pageText, links, scripts, forms, frames };
   }
   function showWarning(result) {
