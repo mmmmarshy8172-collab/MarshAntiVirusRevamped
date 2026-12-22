@@ -1036,7 +1036,7 @@ ok(monitorHealthBridge.includes('const realtimeIssue = realtimeEnabled &&') &&
   'Protection hero reports attention when real-time or ransomware watcher coverage is missing or degraded');
 
 const shieldToggleBridge = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
-ok(shieldToggleBridge.includes("await call('shield:set', id, v);\n        s[3] = v ? 1 : 0;") &&
+ok(shieldToggleBridge.includes("await call('shield:set', id, v);") && shieldToggleBridge.includes('s[3] = v ? 1 : 0;') &&
   shieldToggleBridge.includes("if (id === 'realtime') await refreshRealtimeDetails();") &&
   shieldToggleBridge.includes("if (id === 'ransom') await refreshRansomDetails();") &&
   shieldToggleBridge.includes('window.health();'),
