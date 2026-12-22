@@ -260,20 +260,21 @@ window.scan = async function (label) {
     $('#scanState').textContent = r.cancelled ? 'Cancelled' : 'Finished';
     $('#scanPath').textContent = r.scanned.toLocaleString() + ' files checked in ' + (r.ms / 1000).toFixed(1) + ' s' +
       (r.incomplete ? ', ' + r.incomplete + ' incomplete hash checks' : '') +
+      (r.archiveEntriesSkipped ? ', ' + r.archiveEntriesSkipped + ' archive entries skipped' : '') +
       (r.errors ? ', ' + r.errors + ' could not be read' : '');
     const el = $('#scanRes');
-    const incompleteCount = Number(r.incomplete || 0), readErrors = Number(r.errors || 0);
-    if (!r.threats.length && (incompleteCount || readErrors)) {
-      el.innerHTML = '<b class="wr">Scan incomplete.</b><p>Some files could not be fully inspected. No finding does not mean those files are safe. Keep Microsoft Defender enabled.</p>' ;
+    const incompleteCount = Number(r.incomplete || 0), archiveSkipped = Number(r.archiveEntriesSkipped || 0), readErrors = Number(r.errors || 0);
+    if (!r.threats.length && (incompleteCount || archiveSkipped || readErrors)) {
+      el.innerHTML = '<b class="wr">Scan incomplete.</b><p>Some files or archive entries could not be fully inspected. No finding does not mean those items are safe. Keep Microsoft Defender enabled.</p>' ;
       const list = document.createElement('div'); list.className = 'list';
       for (const item of (r.incompleteFiles || [])) list.append(itemRow('alert', item.file, item.reason || 'Full SHA-256 inspection was not completed.'));
       if (list.childElementCount) el.append(list);
     } else if (!r.threats.length) el.innerHTML = '<b class="ok">No suspicious files detected by this scan.</b><p>This result is not a guarantee that the device is clean. Keep Microsoft Defender enabled.</p>';
     else {
       el.innerHTML = `<b class="wr">${r.threats.length} finding${r.threats.length > 1 ? 's' : ''}.</b> Exact hash matches are automatically quarantined. Heuristic and reputation results require your review.<div class="list" id="found"></div>`;
-      if (incompleteCount || readErrors) {
+      if (incompleteCount || archiveSkipped || readErrors) {
         const note = document.createElement('p'); note.className = 'wr';
-        note.textContent = incompleteCount + ' incomplete hash check(s); ' + readErrors + ' read error(s). Some files need another scan or a different inspection path.';
+        note.textContent = incompleteCount + ' incomplete hash check(s); ' + archiveSkipped + ' archive entries skipped; ' + readErrors + ' read error(s). Some content needs another scan or a different inspection path.';
         el.append(note);
       }
       if (r.incompleteFiles && r.incompleteFiles.length) {
@@ -650,10 +651,10 @@ setTool('Email attachment scanner', 'Scan saved email attachments locally before
   m.body.append(btn('Cancel scan', async () => { try { await call('scan:cancel'); toast('Attachment scan cancellation requested'); } catch (e) { fail(e); } }));
   try {
     const result = await call('attachments:scan', files);
-    m.body.innerHTML = '<p><b>' + result.scanned.toLocaleString() + '</b> attachment(s) inspected in ' + (result.ms / 1000).toFixed(1) + ' seconds. ' + Number(result.incomplete || 0) + ' incomplete hash checks; ' + result.errors.toLocaleString() + ' read errors.</p>';
-    if (!result.threats.length && !result.incomplete && !result.errors) m.body.append(Object.assign(document.createElement('p'), { className: 'ok', textContent: 'No suspicious findings were returned. This is not a guarantee that an attachment is safe.' }));
-    if (result.incomplete || result.errors) {
-      m.body.append(Object.assign(document.createElement('p'), { className: 'wr', textContent: 'Some attachments could not be fully inspected. No finding does not mean those files are safe.' }));
+    m.body.innerHTML = '<p><b>' + result.scanned.toLocaleString() + '</b> attachment(s) inspected in ' + (result.ms / 1000).toFixed(1) + ' seconds. ' + Number(result.incomplete || 0) + ' incomplete hash checks; ' + Number(result.archiveEntriesSkipped || 0) + ' archive entries skipped; ' + result.errors.toLocaleString() + ' read errors.</p>';
+    if (!result.threats.length && !result.incomplete && !result.archiveEntriesSkipped && !result.errors) m.body.append(Object.assign(document.createElement('p'), { className: 'ok', textContent: 'No suspicious findings were returned. This is not a guarantee that an attachment is safe.' }));
+    if (result.incomplete || result.archiveEntriesSkipped || result.errors) {
+      m.body.append(Object.assign(document.createElement('p'), { className: 'wr', textContent: 'Some attachments or archive entries could not be fully inspected. No finding does not mean those items are safe.' }));
       for (const item of (result.incompleteFiles || [])) m.body.append(itemRow('alert', item.file, item.reason || 'Full SHA-256 inspection was not completed.'));
     }
     for (const finding of result.threats) {
