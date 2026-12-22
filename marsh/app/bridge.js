@@ -133,7 +133,7 @@ window.health = function () {
   const live = shields.filter(s => !s.na), off = live.filter(s => !s[3]).length, on = live.length - off;
   const allSwitchesOn = live.length > 0 && off === 0;
   $('#heroTitle').textContent = off ? 'Protection needs attention' : 'Supplemental protection active';
-  $('#heroSub').textContent = `${on}/${live.length} supplemental controls are switched on. File monitoring is limited to selected folders; Marsh does not yet intercept every file before execution or provide guaranteed ransomware rollback. Keep Microsoft Defender enabled.`;
+  $('#heroSub').textContent = `${on}/${live.length} supplemental controls are switched on. Marsh makes best-effort observations of discovered fixed and removable local-volume roots while the app is running; coverage may be incomplete. It does not block every file before execution or guarantee ransomware rollback. Keep Microsoft Defender enabled.`;
   $('#ringIc').innerHTML = '<img class="hero-emblem" src="../assets/shield-mark.png" alt="Marsh shield">'; $('#ringIc').style.color = allSwitchesOn ? 'var(--mint)' : 'var(--warn)';
   if (!tm) $('#ring').style.strokeDashoffset = live.length ? 440 * off / live.length * .8 : 440;
 };
