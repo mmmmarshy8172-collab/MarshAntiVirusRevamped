@@ -468,6 +468,11 @@ H('attachments:scan', async files => {
       errors: out.errors,
       cancelled: out.cancelled,
       ms: out.ms,
+      volumes: volumeInventory ? volumeInventory.volumes.map(volume => ({
+        deviceId: volume.deviceId, driveType: volume.driveType,
+        fileSystem: volume.fileSystem, size: volume.size, freeSpace: volume.freeSpace,
+        scanRoot: volume.root
+      })) : [],
       threats
     };
   } finally {
@@ -514,7 +519,15 @@ H('scan:start', async (mode, target) => {
 
   try {
     const full = mode === 'Full scan';
-    const roots = mode === 'Custom scan' ? [target] : full ? await sc.fixedDrives() : sc.quickRoots();
+    let volumeInventory = null;
+    let roots;
+    if (mode === 'Custom scan') roots = [target];
+    else if (full) {
+      volumeInventory = await sc.discoverVolumes({ includeRemovable: true });
+      if (!volumeInventory.ok) throw new Error('Windows volume inventory failed; no scan was started. ' + volumeInventory.errors.join('; '));
+      roots = volumeInventory.volumes.map(volume => volume.root);
+      if (!roots.length) throw new Error('Windows reported no fixed or removable local volumes to scan.');
+    } else roots = sc.quickRoots();
 
     if (mode === 'Custom scan' && (!target || typeof target !== 'string')) {
       throw new Error('No folder chosen');
