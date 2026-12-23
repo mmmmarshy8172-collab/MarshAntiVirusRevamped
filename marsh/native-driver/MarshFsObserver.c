@@ -51,12 +51,14 @@ MarshFilterUnload(_In_ FLT_FILTER_UNLOAD_FLAGS Flags)
     UNREFERENCED_PARAMETER(Flags);
 
     /*
-     * Filter Manager owns unregistering the filter after this callback
-     * returns success. Do not call FltUnregisterFilter from this callback.
-     * No worker threads, queues, ports, or separately allocated state exist
-     * in this first-stage prototype.
+     * Microsoft minifilter guidance requires the unload callback to
+     * unregister the filter. This prototype owns no other resources.
      */
-    UNREFERENCED_PARAMETER(gFilter);
+    if (gFilter != NULL) {
+        FltUnregisterFilter(gFilter);
+        gFilter = NULL;
+    }
+
     return STATUS_SUCCESS;
 }
 
