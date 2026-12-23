@@ -32,6 +32,7 @@ constexpr DWORD kPipeIoTimeoutMs = 10000;
 
 SERVICE_STATUS_HANDLE g_statusHandle = nullptr;
 SERVICE_STATUS g_status{};
+std::mutex g_statusMutex;
 HANDLE g_stopEvent = nullptr;
 HANDLE g_activePipe = INVALID_HANDLE_VALUE;
 std::mutex g_pipeMutex;
@@ -336,6 +337,7 @@ void CancelActivePipe() {
 }
 
 DWORD PipeServer() {
+    bool readyReported = false;
     PSECURITY_DESCRIPTOR descriptor = nullptr;
     // Only SYSTEM, local Administrators and interactive local users can connect.
     // The endpoint exposes read-only status and signature verification, never quarantine or arbitrary execution.
@@ -369,6 +371,13 @@ DWORD PipeServer() {
             CloseHandle(pipe);
             if (descriptor) LocalFree(descriptor);
             return eventError == NO_ERROR ? ERROR_NOT_ENOUGH_MEMORY : eventError;
+        }
+
+        // The first pipe instance now exists and is available to local clients.
+        // Do not report RUNNING before this readiness point.
+        if (!readyReported) {
+            ReportStatus(SERVICE_RUNNING);
+            readyReported = true;
         }
 
         BOOL connected = ConnectNamedPipe(pipe, &connect);
@@ -408,20 +417,24 @@ void WINAPI ServiceControl(DWORD control) {
     if (control == SERVICE_CONTROL_STOP || control == SERVICE_CONTROL_SHUTDOWN) {
         g_stopping.store(true);
         if (g_statusHandle) {
+            std::lock_guard<std::mutex> lock(g_statusMutex);
             g_status.dwCurrentState = SERVICE_STOP_PENDING;
             g_status.dwControlsAccepted = 0;
             g_status.dwWaitHint = 5000;
+            g_status.dwCheckPoint = 1;
             SetServiceStatus(g_statusHandle, &g_status);
         }
         if (g_stopEvent) SetEvent(g_stopEvent);
         CancelActivePipe();
     } else if (control == SERVICE_CONTROL_INTERROGATE && g_statusHandle) {
+        std::lock_guard<std::mutex> lock(g_statusMutex);
         SetServiceStatus(g_statusHandle, &g_status);
     }
 }
 
 void ReportStatus(DWORD state, DWORD win32ExitCode = NO_ERROR, DWORD waitHint = 0) {
     static DWORD checkpoint = 1;
+    std::lock_guard<std::mutex> lock(g_statusMutex);
     g_status.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
     g_status.dwCurrentState = state;
     g_status.dwWin32ExitCode = win32ExitCode;
@@ -438,7 +451,6 @@ void WINAPI ServiceMain(DWORD, LPWSTR*) {
     g_stopEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     if (!g_stopEvent) { ReportStatus(SERVICE_STOPPED, GetLastError()); return; }
     g_stopping.store(false);
-    ReportStatus(SERVICE_RUNNING);
     const DWORD pipeResult = PipeServer();
     CloseHandle(g_stopEvent);
     g_stopEvent = nullptr;
