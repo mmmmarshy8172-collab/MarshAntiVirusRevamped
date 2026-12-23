@@ -21,7 +21,8 @@ enum class ParseError {
     UnknownEventType,
     UnknownFlags,
     NonZeroReserved,
-    InvalidProcessId
+    InvalidProcessId,
+    InvalidSequence
 };
 
 struct Event {
@@ -73,6 +74,7 @@ inline ParseError ParseEvent(const std::uint8_t* data, std::size_t length, Event
         return ParseError::InvalidProcessId;
 
     output.sequence = ReadU64LE(data + 24);
+    if (output.sequence == 0) return ParseError::InvalidSequence;
     output.processId = pid;
     output.processIdValid = pidValid;
     output.timestamp100ns = ReadU64LE(data + 40);
