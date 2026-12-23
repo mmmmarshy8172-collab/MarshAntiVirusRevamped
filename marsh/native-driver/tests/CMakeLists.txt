@@ -11,7 +11,10 @@ endif()
 enable_testing()
 add_test(NAME telemetry_parser_tests COMMAND telemetry_parser_tests)
 
+find_package(Threads REQUIRED)
+
 add_executable(telemetry_receiver_state_tests telemetry_receiver_state_tests.cpp)
+target_link_libraries(telemetry_receiver_state_tests PRIVATE Threads::Threads)
 target_include_directories(telemetry_receiver_state_tests PRIVATE "${CMAKE_CURRENT_LIST_DIR}/..")
 target_compile_features(telemetry_receiver_state_tests PRIVATE cxx_std_17)
 if(MSVC)
