@@ -15,8 +15,10 @@ The current service source and project configuration establish the following:
 - The service already uses C++17, MSVC warnings-as-errors, and statically linked MSVC runtime settings.
 - `telemetry_parser.h` strictly parses the exact 48-byte v1 record.
 - `telemetry_receiver_state.h` provides a per-connection sequence tracker and a fixed-capacity mutex-protected queue for service-owned events. The queue is bounded, but its mutex means it is not lock-free and must only be used in ordinary user-mode worker context.
+- `telemetry_service_receiver.h` provides a portable user-mode receive core that validates records, tracks sequence anomalies, and enqueues accepted events. It is covered by standalone tests.
+- `tests/telemetry_service_lifecycle_tests.cpp` provides a test-only fake transport for connect/disconnect/reconnect/stop simulation. It does not exercise Windows transport APIs, service threads, handles, or cancellation.
 
-These are source-review findings, not proof that the service is installed or running on any particular machine.
+These are source-review and user-mode test findings, not proof that the service is installed or running on any particular machine.
 
 ## 2. Required separation
 
@@ -146,10 +148,10 @@ All first-stage tests remain user-mode tests and do not require loading the prot
 1. Parser: retain the existing exact-length and field-validation tests.
 2. Sequence tracker: retain first/in-order/gap/duplicate/regression/reset/wraparound tests.
 3. Queue: retain empty/full/FIFO/drop/accounting/concurrent producer-consumer tests.
-4. Receiver harness: add a fake transport adapter that feeds byte buffers into the same validation path without a kernel connection.
-5. Lifecycle: simulate connect, disconnect, reconnect, stop while disconnected, stop with receives outstanding, and partial initialization failure.
-6. Fault injection: truncated and oversized completions, malformed headers, repeated invalid messages, queue saturation, delayed consumer, and repeated reconnects.
-7. Resource checks: assert receive-slot count and queue capacity never grow; verify all worker threads terminate and all handles/buffers are released.
+4. Receiver harness: **implemented as a test-only fake transport** that feeds byte buffers into the portable service receiver core.
+5. Lifecycle simulation: **implemented for connect/disconnect/reconnect, interrupted and oversized payloads, stop while idle, stop with queued records, and post-stop delivery rejection**. This does not test real Windows I/O cancellation, thread joins, handles, or partial service startup.
+6. Fault injection: parser and receiver tests cover malformed payloads and queue saturation. Real transport completion and cancellation fault injection remains pending until a reviewed adapter exists.
+7. Resource checks: the fake transport uses fixed-capacity receiver queues. Real receive-slot, thread, and handle lifetime checks remain pending.
 8. Service compatibility: run existing status and Authenticode smoke tests unchanged after any future service build.
 9. Independent review: review endpoint ACL, service identity, Filter Manager API usage, cancellation, and shutdown ordering before any driver integration.
 
@@ -171,8 +173,10 @@ Do not implement the Filter Manager connection until all of these are resolved:
 | 48-byte protocol parser | Implemented and user-mode tested |
 | Sequence tracker | Implemented and user-mode tested |
 | Bounded service-owned queue helper | Implemented and user-mode tested |
+| Portable service receiver core | Implemented and user-mode tested |
+| Test-only fake transport lifecycle simulation | Implemented and user-mode tested; not a real Windows transport |
 | Filter Manager connection in service | Not implemented |
-| Service receive loop and lifecycle | Not implemented |
+| Service receive loop and real lifecycle | Not implemented |
 | Dedicated service SID / telemetry-port ACL verification | Not established by reviewed source |
 | Kernel event queue and delivery worker | Not implemented |
 | Driver-to-service telemetry | Not implemented |
