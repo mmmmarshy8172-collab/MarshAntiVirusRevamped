@@ -1,8 +1,8 @@
 # Native service startup, shutdown, and failure-path review
 
-**Status: static source review only. No service, installer, client, or driver behavior is changed by this document.**
+**Status: source review plus a narrowly scoped service-source change. Windows build and runtime validation are pending. No installer, client, or driver behavior is changed.**
 **Scope:** current `marsh/native-service/src/service.cpp` and `install-service.ps1` on branch `review/cloudflare-browser-updater`.
-**Decision:** keep the current read-only service behavior unchanged while the lifecycle findings below are reviewed. This review does not authorize driver loading or a Filter Manager port.
+**Decision:** the first readiness/status-race correction has been committed to the service source; do not deploy it until the Windows build and validation gates below pass. This does not authorize driver loading or a Filter Manager port.
 
 ## 1. Confirmed service model
 
@@ -35,6 +35,17 @@ Recommended review action: introduce an explicit startup-readiness boundary so t
 If `RegisterServiceCtrlHandlerW` fails, `ServiceMain` returns immediately. The SCM will observe that the service process exits, but the source does not report a detailed service status through a valid status handle (none exists).
 
 Recommended review action: preserve the process exit code and add bounded diagnostic reporting through a supported channel if needed; do not attempt `SetServiceStatus` without a valid handle.
+
+## 2A. First corrective source change (Windows validation pending)
+
+Committed separately in `marsh/native-service/src/service.cpp`:
+
+- The service no longer reports `SERVICE_RUNNING` in `ServiceMain` before the pipe server has created its first pipe instance.
+- The first `SERVICE_RUNNING` report now occurs after `CreateNamedPipeW` and creation of the connect event have both succeeded, before the first `ConnectNamedPipe` call. At this point the first instance is available for a local client to connect.
+- A mutex now serializes updates and notifications of the shared `SERVICE_STATUS` structure from the service-main path and the control handler.
+- STOP/SHUTDOWN status updates reset the stop-pending checkpoint to 1.
+
+This is a limited correction, not a complete lifecycle proof. It has **not** yet been compiled or run on Windows in this commit. The control-handler synchronization, startup/stop race behavior, and pipe readiness semantics must be validated with the matrix below. If the build or tests reveal an issue, revise or revert this change before deployment.
 
 ## 3. Shutdown and I/O behavior
 
