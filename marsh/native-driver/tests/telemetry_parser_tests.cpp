@@ -52,7 +52,10 @@ int main() {
           event.timestamp100ns == 123456789, "valid fields decoded");
 
     Check(ParseEvent(nullptr, 48, event) == ParseError::NullBuffer, "null input rejected");
-    Check(ParseEvent(good.data(), 47, event) == ParseError::WrongLength, "truncated input rejected");
+    bool allTruncationsRejected = true;
+    for (std::size_t n = 0; n < good.size(); ++n)
+        if (ParseEvent(good.data(), n, event) != ParseError::WrongLength) allTruncationsRejected = false;
+    Check(allTruncationsRejected, "every truncation length 0 through 47 rejected");
     Check(ParseEvent(good.data(), 49, event) == ParseError::WrongLength, "oversized input rejected");
 
     auto b = good; b[0] ^= 0x01; Reject(b, ParseError::BadMagic, "bad magic rejected");
@@ -65,6 +68,7 @@ int main() {
     b = good; Put32(b, 36, 1); Reject(b, ParseError::NonZeroReserved, "second reserved field zero enforced");
     b = good; Put32(b, 16, 0); Reject(b, ParseError::InvalidProcessId, "PID must be zero when validity flag is clear");
     b = good; Put32(b, 32, 0); Reject(b, ParseError::InvalidProcessId, "valid PID must be nonzero");
+    b = good; Put64(b, 24, 0); Reject(b, ParseError::InvalidSequence, "zero sequence rejected");
 
     // PID omission is a valid event when both flag and PID are zero.
     b = good; Put32(b, 16, 0); Put32(b, 32, 0);
