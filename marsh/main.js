@@ -17,6 +17,9 @@ const NativeService = require('./engine/nativeServiceClient');
 let win, tray, quitting = false, cancel = false, scanning = false, ud, secretStore, quarantineInitError = null;
 let stopRealtime = () => {}; 
 let stopRansom = () => {}, stopUsb = () => {};
+// Suppress repeated automatic EICAR pop-ups for the same unchanged file during this app session.
+// A changed file hash (or a different path) remains eligible for a fresh notification.
+const eicarNotified = new Set();
 
 const send = (ch, d) => {
   if (win && !win.isDestroyed()) win.webContents.send(ch, d);
@@ -60,7 +63,14 @@ async function handle(r, auto) {
   }
 
   if (r.testSample) {
-    evt('info', 'EICAR test sample detected', `${path.basename(displayFile)} is a harmless antivirus test file.`, auto);
+    const eicarKey = `${path.resolve(String(r.file || displayFile))}:${r.sha256 || 'no-hash'}`;
+    const notifyEicar = Boolean(auto && !eicarNotified.has(eicarKey));
+    if (notifyEicar) {
+      eicarNotified.add(eicarKey);
+      // Bound memory use if many distinct test files are encountered.
+      if (eicarNotified.size > 512) eicarNotified.delete(eicarNotified.values().next().value);
+    }
+    evt('info', 'EICAR test sample detected', `${path.basename(displayFile)} is a harmless antivirus test file.`, notifyEicar);
   } else {
     evt('warn', 'Potentially suspicious file', `${displayFile}: ${reasons}`, auto);
   }
