@@ -70,7 +70,25 @@ async function handle(r, auto) {
       // Bound memory use if many distinct test files are encountered.
       if (eicarNotified.size > 512) eicarNotified.delete(eicarNotified.values().next().value);
     }
-    evt('info', 'EICAR test sample detected', `${path.basename(displayFile)} is a harmless antivirus test file.`, notifyEicar);
+
+    if (r.standaloneTestSample && r.sha256) {
+      if (quarantineInitError) {
+        evt('warn', 'Low-risk EICAR sample detected; quarantine unavailable', `${displayFile}: the protected quarantine key could not be opened. The file was not changed.`, notifyEicar);
+        return { quarantined: false, risk: 'low', error: 'Quarantine is unavailable; the original file was left in place.' };
+      }
+      try {
+        const item = await Q.add(r.file, 'EICAR antivirus test sample (Low Risk)', 10, r.sha256);
+        store.get().stats.threats++;
+        evt('info', 'Low-risk EICAR test sample quarantined', `${path.basename(displayFile)} was an exact standalone antivirus test file.`, notifyEicar);
+        return { quarantined: true, id: item.id, risk: 'low' };
+      } catch (error) {
+        evt('warn', 'Low-risk EICAR sample could not be quarantined', `${displayFile}: ${error.message}`, notifyEicar);
+        return { quarantined: false, risk: 'low', error: error.message };
+      }
+    }
+
+    evt('info', 'EICAR test sample detected', `${path.basename(displayFile)} contains a harmless antivirus test string; mixed-use files are left untouched.`, notifyEicar);
+    return { quarantined: false, risk: 'low' };
   } else {
     evt('warn', 'Potentially suspicious file', `${displayFile}: ${reasons}`, auto);
   }
