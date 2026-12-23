@@ -38,6 +38,9 @@ HANDLE g_activePipe = INVALID_HANDLE_VALUE;
 std::mutex g_pipeMutex;
 std::atomic<bool> g_stopping{ false };
 
+// Used by PipeServer before its definition below.
+void ReportStatus(DWORD state, DWORD win32ExitCode = NO_ERROR, DWORD waitHint = 0);
+
 std::string JsonEscape(const std::string& input) {
     std::ostringstream out;
     for (unsigned char c : input) {
@@ -432,7 +435,7 @@ void WINAPI ServiceControl(DWORD control) {
     }
 }
 
-void ReportStatus(DWORD state, DWORD win32ExitCode = NO_ERROR, DWORD waitHint = 0) {
+void ReportStatus(DWORD state, DWORD win32ExitCode, DWORD waitHint) {
     static DWORD checkpoint = 1;
     std::lock_guard<std::mutex> lock(g_statusMutex);
     g_status.dwServiceType = SERVICE_WIN32_OWN_PROCESS;
