@@ -1,4 +1,4 @@
-# Telemetry parser and receiver-state tests
+# Telemetry parser, receiver-state, and service-receiver tests
 
 These are standalone user-mode tests. They do not build, install, register, or load the minifilter, and they do not connect to the Windows service.
 
@@ -36,9 +36,20 @@ Receiver-state tests cover:
 - Per-connection reset behavior for reconnect.
 - Sequence arithmetic at the unsigned 64-bit boundary.
 - Fixed-capacity FIFO behavior, overflow rejection, dropped-event counters, and wraparound.
+- Concurrent producer/consumer queue accounting and exactly-once delivery of accepted queue entries.
+
+Service-receiver-core tests cover:
+- Exact payload validation through the existing parser.
+- Null, truncated, invalid-magic, and invalid-reserved-field records.
+- First/in-order/gap/duplicate/regression sequence behavior.
+- Duplicate and regressing record rejection.
+- Fixed-capacity service queue saturation and observable drops.
+- Sequence reset on a new connection while retaining already queued service-owned events.
 
 ## Scope and limitations
 
-The sequence tracker and bounded queue are user-mode support primitives only. They are not wired to the service, Filter Manager, or the prototype driver. The queue is bounded and thread-safe, but it is not a kernel callback queue and does not establish real-time delivery guarantees. No event is a malware verdict, and missing telemetry never means a file is safe.
+The service receiver core is a portable user-mode validation and queueing component. It is not connected to Filter Manager, the Windows service, or the prototype driver. A future transport adapter must validate the Filter Manager transport envelope and pass only the exact 48-byte payload to this core.
 
-Keep the prototype driver unloaded and keep Windows security controls enabled.
+The sequence tracker and bounded queues are user-mode support primitives only. The bounded queue is mutex-protected; it is not lock-free, is not a kernel callback queue, and does not establish real-time delivery guarantees. The receiver counters are owned by one receiver thread and require synchronization before cross-thread reads.
+
+No event is a malware verdict, and missing telemetry never means a file is safe. Keep the prototype driver unloaded and keep Windows security controls enabled.
