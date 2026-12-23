@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 namespace marsh::telemetry {
 
@@ -32,7 +33,7 @@ struct ServiceReceiverCounters {
 };
 
 inline void SaturatingIncrement(std::uint64_t& value) noexcept {
-    if (value != UINT64_MAX) ++value;
+    if (value != (std::numeric_limits<std::uint64_t>::max)()) ++value;
 }
 
 // Portable service-side receive core. The transport adapter must validate its
