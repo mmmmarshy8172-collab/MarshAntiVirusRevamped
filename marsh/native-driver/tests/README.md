@@ -1,32 +1,44 @@
-# Telemetry parser tests
+# Telemetry parser and receiver-state tests
 
-This is a standalone user-mode test target. It does not build, install, register, or load the minifilter, and it does not connect to the Windows service.
+These are standalone user-mode tests. They do not build, install, register, or load the minifilter, and they do not connect to the Windows service.
 
 ## Build and run on Windows
 
-From a Visual Studio x64 developer PowerShell prompt:
+Use a short build path to avoid MSBuild's legacy path-length limit. From the `marsh/native-driver` directory in a Visual Studio x64 developer PowerShell prompt:
 
 ```powershell
-$testDir = Join-Path $PWD 'marsh\native-driver\tests'
-cmake -S $testDir -B (Join-Path $testDir 'build') -A x64
-cmake --build (Join-Path $testDir 'build') --config Release
-ctest --test-dir (Join-Path $testDir 'build') -C Release --output-on-failure
-```
+$cmake = 'C:\Program Files\Microsoft Visual Studio\18\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin'
+$build = 'C:\mav-tests-build'
 
-Expected test executable: `telemetry_parser_tests.exe`.
+& "$cmake\cmake.exe" -S "$PWD\tests" -B $build -A x64
+if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed.' }
+
+& "$cmake\cmake.exe" --build $build --config Release
+if ($LASTEXITCODE -ne 0) { throw 'Compilation failed.' }
+
+& "$cmake\ctest.exe" --test-dir $build -C Release --output-on-failure
+if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+```
 
 ## Coverage
 
+Parser tests cover:
 - Valid v1 record with PID and timestamp.
 - Valid record with unavailable PID.
-- Every truncated length from 0 through 47 and an oversized record.
+- Every truncated length from 0 through 47 and oversized input.
 - Bad magic, version, header size, total size, and event type.
 - Unknown flag bits and nonzero reserved fields.
 - PID/validity-flag consistency.
 - Zero sequence rejection.
 
-Sequence duplicates, regressions, and gaps are connection-state diagnostics, not single-record parse errors. They belong in the future receiver's per-connection sequence tracker and must be tested there.
+Receiver-state tests cover:
+- First sequence, in-order sequence, forward gaps, duplicates, regressions, and zero.
+- Per-connection reset behavior for reconnect.
+- Sequence arithmetic at the unsigned 64-bit boundary.
+- Fixed-capacity FIFO behavior, overflow rejection, dropped-event counters, and wraparound.
 
-## Current status
+## Scope and limitations
 
-The parser and test source are committed, but this repository-side change has **not** been compiled or executed in the user's Windows VM yet. A successful test run must be captured before proceeding to receiver implementation. Keep the prototype driver unloaded and keep Windows security controls enabled.
+The sequence tracker and bounded queue are user-mode support primitives only. They are not wired to the service, Filter Manager, or the prototype driver. The queue is bounded and thread-safe, but it is not a kernel callback queue and does not establish real-time delivery guarantees. No event is a malware verdict, and missing telemetry never means a file is safe.
+
+Keep the prototype driver unloaded and keep Windows security controls enabled.
