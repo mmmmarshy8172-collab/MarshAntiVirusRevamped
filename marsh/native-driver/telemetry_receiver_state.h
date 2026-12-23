@@ -6,11 +6,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <limits>
 
 namespace marsh::telemetry {
 
-// Sequence state belongs to one transport connection. Construct a new tracker
-// or call Reset() whenever a new connection is established.
+// Sequence state belongs to one transport connection and is intended to be
+// owned by one receiver thread. Construct a new tracker or call Reset() when a
+// new connection is established; externally synchronize cross-thread access.
 enum class SequenceStatus {
     First,
     InOrder,
@@ -58,7 +60,7 @@ public:
         }
 
         // Avoid last_ + 1 overflow when last_ is UINT64_MAX.
-        if (last_ != UINT64_MAX && sequence == last_ + 1) {
+        if (last_ != std::numeric_limits<std::uint64_t>::max() && sequence == last_ + 1) {
             last_ = sequence;
             ++counters_.inOrder;
             return SequenceStatus::InOrder;
