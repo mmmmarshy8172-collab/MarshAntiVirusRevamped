@@ -1,4 +1,4 @@
-# Telemetry parser, receiver-state, and service-receiver tests
+# Telemetry parser, receiver-state, service-receiver, and lifecycle tests
 
 These are standalone user-mode tests. They do not build, install, register, or load the minifilter, and they do not connect to the Windows service.
 
@@ -46,7 +46,18 @@ Service-receiver-core tests cover:
 - Fixed-capacity service queue saturation and observable drops.
 - Sequence reset on a new connection while retaining already queued service-owned events.
 
+Service-lifecycle simulation tests cover:
+- A test-only fake transport feeding payloads into the real portable receiver core.
+- Repeated connect/disconnect cycles and per-connection sequence reset.
+- Retention and FIFO draining of accepted events across reconnects.
+- Truncated and oversized completion payloads, followed by a valid record.
+- Stop while idle/disconnected and stop after a disconnect.
+- Stop with queued events, rejection of post-stop delivery, and draining accepted events after stop.
+- Receiver counter consistency across repeated connections and malformed completions.
+
 ## Scope and limitations
+
+The lifecycle adapter is test-only. It models a small connection state machine and feeds buffers into the portable receiver; it does not exercise Filter Manager, Windows I/O cancellation, actual service threads, handles, startup rollback, or kernel behavior. Passing these tests does not establish real transport shutdown correctness.
 
 The service receiver core is a portable user-mode validation and queueing component. It is not connected to Filter Manager, the Windows service, or the prototype driver. A future transport adapter must validate the Filter Manager transport envelope and pass only the exact 48-byte payload to this core.
 
