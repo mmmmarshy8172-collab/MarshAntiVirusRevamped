@@ -250,10 +250,15 @@ async function inspect(file, opt = {}) {
     result.hashSkipped = true;
     result.hashSkipReason = 'SHA-256 scanning was disabled for this inspection.';
   }
-  if (body.includes(Buffer.from(EICAR, 'ascii'))) {
+  const eicarBytes = Buffer.from(EICAR, 'ascii');
+  if (body.includes(eicarBytes)) {
     result.testSample = true;
     result.score = Math.max(result.score, 100);
     result.reasons.push('EICAR antivirus test string (harmless test sample)');
+    // Only an exact, complete-file match is safe to auto-contain. A command
+    // history or document that merely mentions EICAR must remain untouched.
+    result.standaloneTestSample = stat.size === eicarBytes.length &&
+      body.length === stat.size && body.equals(eicarBytes);
   }
 
   // Signed clean-file hashes are advisory allowlist entries, not a replacement
