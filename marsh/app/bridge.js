@@ -129,7 +129,7 @@ const monitorStatusRefresh = setInterval(() => { refreshRealtimeDetails(); refre
 M.on('event', e => { refresh(); window.drawQ(); toast(e.title); refreshRealtimeDetails(); refreshRansomDetails(); });
 
 /* ---- shields ---- */
-const SID = ['realtime', 'web', 'ransom', 'usb', 'heur'];
+const SID = ['realtime', 'ransom', 'usb', 'heur', null];
 let lastRealtimeStatus = null, lastRansomStatus = null;
 async function refreshRealtimeDetails() {
   const small = $('#shields .item')[0]?.querySelector('small');
@@ -159,12 +159,12 @@ async function refreshRealtimeDetails() {
 }
 
 async function refreshRansomDetails() {
-  const small = $('#shields .item')[2]?.querySelector('small');
+  const small = $('#shields .item')[1]?.querySelector('small');
   if (!small) return;
   try {
     const status = await call('ransom:status');
     lastRansomStatus = status;
-    const enabled = Array.isArray(shields) && !!shields[2]?.[3];
+    const enabled = Array.isArray(shields) && !!shields[1]?.[3];
     if (!enabled) {
       small.textContent = 'Off. No Marsh canary monitoring is active; keep Windows ransomware protection enabled.';
       window.health?.();
@@ -182,7 +182,7 @@ async function refreshRansomDetails() {
 }
 
 window.health = function () {
-  const live = shields.filter(s => !s.na), off = live.filter(s => !s[3]).length, on = live.length - off;
+  const live = shields.filter(s => s[4] !== 'extension'), off = live.filter(s => !s[3]).length, on = live.length - off;
   const realtimeEnabled = !!shields[0]?.[3];
   const ransomEnabled = !!shields[2]?.[3];
   const rtVolumes = Array.isArray(lastRealtimeStatus?.volumes) ? lastRealtimeStatus.volumes : [];
@@ -217,18 +217,18 @@ window.health = function () {
   let st = {}; try { st = await call('shield:get'); } catch (e) { fail(e); }
   const items = $$('#shields .item');
   shields.forEach((s, i) => {
+    const sm = items[i] && items[i].querySelector('small');
+    if (s[4] === 'extension') {
+      if (sm) sm.textContent = 'Browser and scam inspection, signed domain blocking, and AI hostname explanations run in the browser extension. Manage its state from the Chrome/Edge toolbar popup.';
+      return;
+    }
     const id = SID[i];
     s[3] = st[id] ? 1 : 0; sws[i].forEach(b => b.setAttribute('aria-checked', !!s[3]));
-    const sm = items[i] && items[i].querySelector('small');
     if (sm && id === 'heur') sm.textContent = 'Rule-based file indicators are active; the new ML algorithm has no validated model installed yet';
     if (sm && id === 'ransom') sm.textContent = 'Canary and file-change alerts only; no process containment or verified recovery';
     sws[i].forEach(b => b.addEventListener('click', async () => {
       const v = b.getAttribute('aria-checked') === 'true';
       try {
-        if (id === 'web' && v) {
-          const approved = await call('dlg:confirm', 'Enable the web blocklist?', 'This modifies the Windows hosts file and can make listed domains unavailable. Administrator rights may be required.');
-          if (!approved) { s[3] = 0; sws[i].forEach(x => x.setAttribute('aria-checked', 'false')); health(); return; }
-        }
         await call('shield:set', id, v);
         s[3] = v ? 1 : 0;
         if (id === 'realtime') await refreshRealtimeDetails();
@@ -238,7 +238,7 @@ window.health = function () {
     }));
   });
   health(); refresh(); refreshRealtimeDetails(); refreshRansomDetails();
-  if (!(await call('app:admin').catch(() => true))) setTimeout(() => toast('Run as administrator to use the firewall, web shield and startup manager'), 1800);
+  if (!(await call('app:admin').catch(() => true))) setTimeout(() => toast('Run as administrator to use the firewall and startup manager'), 1800);
 })();
 
 /* ---- scan ---- */
