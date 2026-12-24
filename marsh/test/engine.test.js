@@ -1102,7 +1102,7 @@ ok(contentScriptSource.includes('scanRunning') &&
   contentScriptSource.includes('setTimeout(runScan, 750)') &&
   contentScriptSource.includes("dismissedSignature = signature") &&
   contentScriptSource.includes('externalScriptCache.clear()'),
-  'Live browser inspection debounces page mutations, avoids overlapping scans, and resumes inspection after a dismissed warning');
+  'Live browser inspection coalesces page mutations, avoids overlapping scans, and resumes inspection after a dismissed warning');
 ok(contentScriptSource.includes("'href'") &&
   contentScriptSource.includes("'action'") &&
   contentScriptSource.includes("'autocomplete'") &&
@@ -1111,6 +1111,12 @@ ok(contentScriptSource.includes("'href'") &&
   browserBackgroundSource.includes('chrome.webNavigation.onHistoryStateUpdated') &&
   browserBackgroundSource.includes("type: 'marsh-page-navigation'"),
   'Live browser inspection rechecks link/form/script/frame changes and single-page-app route transitions');
+
+ok(!contentScriptSource.includes('GROQ') &&
+  !contentScriptSource.includes('ASSESSMENT_URL') &&
+  contentScriptSource.includes('const page = snapshot()') &&
+  contentScriptSource.includes('MarshPageInspector.analyze(page)'),
+  'Live page snapshots are analyzed locally in the extension and are not sent to the hostname-only AI service');
 
 const boundedPageTextSource = fs.readFileSync(path.join(__dirname, '../browser-extension/content.js'), 'utf8');
 ok(boundedPageTextSource.includes('document.createTreeWalker') &&
