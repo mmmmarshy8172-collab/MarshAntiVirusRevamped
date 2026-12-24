@@ -3,7 +3,7 @@
   if (window.top !== window || !document.documentElement || !globalThis.MarshPageInspector) return;
   const HOST_ID = 'marsh-page-inspector-host';
   const MAX_SCRIPTS = 200, MAX_SCRIPT_CHARS = 1024 * 1024;
-  let timer = null, dismissed = false, lastRisk = '';
+  let timer = null, scanRunning = false, scanPending = false, dismissedSignature = '', lastRisk = '';
   function isHidden(element) {
     try {
       const style = getComputedStyle(element), rect = element.getBoundingClientRect();
@@ -127,9 +127,15 @@
     return { pageUrl: location.href, pageText, links, scripts, forms, frames };
   }
   function showWarning(result) {
-    if (dismissed || result.score < 35) return;
+    if (result.score < 35) {
+      const existing = document.getElementById(HOST_ID);
+      if (existing) existing.remove();
+      lastRisk = '';
+      dismissedSignature = '';
+      return;
+    }
     const signature = result.risk + ':' + result.findings.join('|');
-    if (signature === lastRisk) return;
+    if (signature === lastRisk || signature === dismissedSignature) return;
     lastRisk = signature;
     let host = document.getElementById(HOST_ID);
     if (!host) {
@@ -143,7 +149,7 @@
     style.textContent = ':host{all:initial}section{font:13px/1.45 Segoe UI,Arial,sans-serif;color:#f5f7ff;background:#10182a;border:1px solid #e3ad54;border-radius:14px;padding:13px 14px;box-shadow:0 10px 34px #0008}strong{display:block;font-size:14px;margin-bottom:5px}p{margin:5px 0;color:#d4d9e8}ul{margin:7px 0 0;padding-left:18px;color:#f4dcae}button{float:right;border:1px solid #8190a9;border-radius:8px;background:#263550;color:#fff;padding:5px 9px;cursor:pointer}';
     const section = document.createElement('section'), close = document.createElement('button');
     close.type = 'button'; close.textContent = 'Dismiss';
-    close.addEventListener('click', () => { dismissed = true; host.remove(); });
+    close.addEventListener('click', () => { dismissedSignature = signature; host.remove(); });
     const heading = document.createElement('strong'); heading.textContent = 'Marsh found suspicious page indicators';
     const message = document.createElement('p');
     message.textContent = 'This local heuristic check is not a malware verdict. Avoid entering passwords or payment details until you verify the website.';
@@ -153,6 +159,12 @@
   }
   async function runScan() {
     timer = null;
+    if (scanRunning) {
+      scanPending = true;
+      return;
+    }
+
+    scanRunning = true;
     try {
       const page = snapshot();
       page.scripts = await readExternalScripts(page.scripts);
@@ -165,9 +177,37 @@
         if (response && response.ok) return;
       }
       showWarning(result);
-    } catch {}
+    } catch (error) {
+      console.debug('[Marsh Web Protection] Page inspection was incomplete:', error);
+    } finally {
+      scanRunning = false;
+      if (scanPending) {
+        scanPending = false;
+        schedule();
+      }
+    }
   }
-  function schedule() { if (timer === null && !dismissed) timer = setTimeout(runScan, 1400); }
+
+  // Debounce page activity, prevent overlapping scans, and run a follow-up
+  // pass when the document changes while script inspection is still pending.
+  function schedule() {
+    if (timer !== null) return;
+    if (scanRunning) {
+      scanPending = true;
+      return;
+    }
+    timer = setTimeout(runScan, 750);
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (!message || message.type !== 'marsh-page-navigation' || sender.id !== chrome.runtime.id) return false;
+    externalScriptCache.clear();
+    schedule();
+    return false;
+  });
+
+  window.addEventListener('popstate', schedule, { passive: true });
+  window.addEventListener('hashchange', schedule, { passive: true });
   schedule();
   try {
     const observer = new MutationObserver(records => {
@@ -177,6 +217,6 @@
         return record.type === 'childList' || record.type === 'attributes' || record.type === 'characterData';
       })) schedule();
     });
-    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ['src','action','type','style','hidden'] });
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, characterData: true, attributeFilter: ['src','href','action','type','style','hidden','aria-hidden','aria-label','title','name','id','autocomplete','placeholder','sandbox'] });
   } catch {}
 })();
