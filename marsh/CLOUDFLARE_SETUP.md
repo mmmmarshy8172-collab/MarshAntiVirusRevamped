@@ -9,6 +9,7 @@ This setup uses a Cloudflare Worker as a small authenticated download proxy for 
 - `/source/<MarshAntiVirus-*.zip>` streams a source ZIP attached to the latest release.
 - `/releases/<MarshAntiVirus-*.exe|*.blockmap|*.yml|*.yaml|*.zip>` streams an installer or another approved release asset.
 - `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP, such as `MarshAntiVirus-Web-Protection-0.5.7.zip`.
+- `/ai/site-assessment` accepts a JSON `POST` containing a validated public hostname and returns an optional advisory hostname-only explanation; `OPTIONS` is supported for browser preflight.
 
 ## A. Prepare GitHub
 
