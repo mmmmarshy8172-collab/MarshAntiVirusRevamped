@@ -112,7 +112,7 @@ getBlockedSite().then(blockInfo => {
     }
     const localNote = document.createElement('p');
     localNote.className = 'ai-confidence';
-    localNote.textContent = 'Block source: local code review · Groq and threat-feed access were not required.';
+    localNote.textContent = 'Block source: local code review. AI insight is optional, hostname-only, and does not control this block.';
     aiIndicators.replaceChildren(localNote);
   } else {
     const detail = document.querySelector('.detail p');
