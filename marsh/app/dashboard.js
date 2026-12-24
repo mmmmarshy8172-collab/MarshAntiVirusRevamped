@@ -171,18 +171,28 @@ applyL();drawRows();
 /* shields and quick switches */
 const shields=[
  ['shield','Local-volume file monitoring','Best-effort user-mode observation of discovered fixed and removable drive roots while Marsh runs; not pre-execution interception',1],
- ['globe','Browser and scam protection','Signed domain blocking, local page and link analysis, and bounded inline/external script inspection; not full network or download scanning',1],
  ['lock','Ransomware activity alerts','Canary and file-change alerts; no guaranteed prevention, process containment or rollback',1],
  ['plug','USB guard','Polls for new removable drives and scans them after detection',1],
  ['cpu','File analysis and ML prototype','Rule-based indicators are active; a validated trained ML model is not installed',1],
+ ['globe','Browser and scam protection','Runs entirely through the Marsh Web Protection Chrome/Edge extension. Use its browser-toolbar popup to review protection and update signed domain rules.',0,'extension'],
 ];
 function sw(on,cb){const b=document.createElement('button');b.className='sw';b.setAttribute('role','switch');b.setAttribute('aria-checked',!!on);b.onclick=()=>{const v=b.getAttribute('aria-checked')!=='true';b.setAttribute('aria-checked',v);cb&&cb(v)};return b}
 const sws=[];
 shields.forEach((s,i)=>{
   [['#shields',1],['#quick',0]].forEach(([sel,full])=>{if(!full&&i>2)return;
     const d=document.createElement('div');d.className='item';d.innerHTML=`<span class="i">${ic(s[0])}</span><div class="t"><b>${s[1]}</b>${full?`<small>${s[2]}</small>`:''}</div>`;
-    const b=sw(s[3],v=>{s[3]=v?1:0;sws[i].forEach(x=>x.setAttribute('aria-checked',v));toast(s[1]+(v?' is on':' is off'));health()});
-    (sws[i]=sws[i]||[]).push(b);d.append(b);$(sel).append(d)})});
+    let control;
+    if (s[4] === 'extension') {
+      control = document.createElement('span');
+      control.className = 'pill';
+      control.setAttribute('role', 'status');
+      control.textContent = 'Extension-managed';
+      sws[i] = [];
+    } else {
+      control = sw(s[3],v=>{s[3]=v?1:0;sws[i].forEach(x=>x.setAttribute('aria-checked',v));toast(s[1]+(v?' is on':' is off'));health()});
+      (sws[i]=sws[i]||[]).push(control);
+    }
+    d.append(control);$(sel).append(d)})});
 function health(){
   $('#heroTitle').textContent='Supplemental protection';
   $('#heroSub').textContent='Loading supplemental monitoring status. System-wide pre-execution interception is not yet implemented.';
