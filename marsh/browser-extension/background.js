@@ -142,6 +142,19 @@ chrome.webNavigation.onBeforeNavigate.addListener(details => {
   }).catch(() => {});
 }, { url: [{ schemes: ['http', 'https'] }] });
 
+/*
+ * Single-page applications can change their visible route without a document
+ * reload. Ask the top-frame content script to re-inspect after History API
+ * navigation so page, links, forms and script evidence use the current URL.
+ */
+chrome.webNavigation.onHistoryStateUpdated.addListener(details => {
+  if (details.frameId !== 0 || !Number.isInteger(details.tabId) || details.tabId < 0) return;
+  let parsed;
+  try { parsed = new URL(details.url); } catch { return; }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return;
+  chrome.tabs.sendMessage(details.tabId, { type: 'marsh-page-navigation' }, { frameId: 0 }).catch(() => {});
+}, { url: [{ schemes: ['http', 'https'] }] });
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message && message.type === 'inspect-external-script' && typeof message.url === 'string') {
     const senderUrl = String(_sender && _sender.url || '');
