@@ -30,7 +30,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22.12.0'
+          node-version: '22.22.2'
           cache: npm
           cache-dependency-path: marsh/package-lock.json
 
@@ -114,7 +114,7 @@ jobs:
             }
           }
           foreach ($required in @('install-service.ps1','install-service.bat','remove-service.ps1','rollback-service-files.ps1')) {
-            if (-not (Test-Path (Join-Path $nativeResources $required))) { throw "The Windows installer payload is missing native service resource: $required" }
+            if (-not (Test-Path (Join-Path $nativeResources $required))) { throw "The Windows installer payload is missing $required." }
           }
           $nsis = Get-Content 'build/installer.nsh' -Raw
           if (-not $nsis.Contains('!macro customInstall') -or -not $nsis.Contains('install-service.ps1') -or -not $nsis.Contains('rollback-service-files.ps1') -or -not $nsis.Contains('ExecWait')) {
