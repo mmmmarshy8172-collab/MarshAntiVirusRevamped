@@ -2,9 +2,12 @@
 setlocal EnableExtensions
 cd /d "%~dp0"
 
+set "APP_VERSION=0.5.11"
+set "NATIVE_BUILD_DIR=C:\MarshBuild"
+
 echo ========================================
 echo       MarshAntiVirus Windows Builder
-echo              Version 0.5.7
+echo              Version %APP_VERSION%
 echo ========================================
 echo.
 
@@ -22,6 +25,8 @@ if errorlevel 1 (
   node --version
   goto failed
 )
+node -e "const p=require('./package.json'); if(p.version !== '%APP_VERSION%') { console.error('Expected package version %APP_VERSION%, found ' + p.version); process.exit(1); }"
+if errorlevel 1 goto failed
 
 set "CMAKE_EXE=cmake"
 where cmake >nul 2>nul
@@ -37,11 +42,23 @@ if errorlevel 1 (
   )
 )
 
+where powershell.exe >nul 2>nul
+if errorlevel 1 (
+  echo ERROR: Windows PowerShell is required for rollback tests and installer setup.
+  goto failed
+)
+
+echo.
+echo Running PowerShell service rollback tests...
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "native-service\tests\rollback-service-files.test.ps1"
+if errorlevel 1 goto failed
+
 echo.
 echo Building Marsh native Windows protection service (x64)...
-"%CMAKE_EXE%" -S native-service -B native-service\build -A x64
+echo Using short CMake build directory: %NATIVE_BUILD_DIR%
+"%CMAKE_EXE%" -S native-service -B "%NATIVE_BUILD_DIR%" -A x64
 if errorlevel 1 goto failed
-"%CMAKE_EXE%" --build native-service\build --config Release
+"%CMAKE_EXE%" --build "%NATIVE_BUILD_DIR%" --config Release
 if errorlevel 1 goto failed
 if not exist "native-service\bin\MarshProtectionService.exe" (
   echo ERROR: Native service build completed without producing its service executable.
@@ -83,7 +100,7 @@ call node tools\check-signing-key.js
 if errorlevel 1 goto failed
 
 echo.
-echo Auditing installed dependency tree for high and critical advisories...
+echo Auditing installed dependency tree for moderate and higher advisories...
 call npm audit --audit-level=moderate
 if errorlevel 1 (
   echo ERROR: npm audit found a moderate-or-higher issue or could not reach the registry.
@@ -100,19 +117,25 @@ if errorlevel 1 goto failed
 
 call :check_source
 if errorlevel 1 goto failed
-if exist dist rmdir /s /q dist
+if exist "dist" rmdir /s /q "dist"
+if errorlevel 1 goto failed
 
 echo.
 echo Building the Windows x64 installer...
 call npx electron-builder --win nsis --x64 --publish never
 if errorlevel 1 goto failed
 
+if not exist "dist\MarshAntiVirus-Setup-%APP_VERSION%.exe" (
+  echo ERROR: electron-builder finished but the expected installer was not found.
+  goto failed
+)
+
 echo.
 echo SUCCESS. Installer created at:
-echo %CD%\dist\MarshAntiVirus-Setup-0.5.7.exe
+echo %CD%\dist\MarshAntiVirus-Setup-%APP_VERSION%.exe
 echo.
-echo NOTE: The elevated NSIS installer now installs and verifies the native service automatically.
-echo       If automatic installation fails, retry resources\native-service\install-service.bat as administrator.
+echo NOTE: The elevated NSIS installer installs and verifies the native service automatically.
+echo       If automatic installation fails, inspect the installer error and Windows Service Control Manager events.
 echo NOTE: The native service currently offers read-only status and Authenticode verification.
 echo       File scanning and monitoring still run in the desktop process.
 echo NOTE: This installer is not Authenticode-signed unless you configure a valid release certificate.
@@ -122,7 +145,7 @@ pause
 exit /b 0
 
 :check_source
-for %%F in ("engine\scanner.js" "engine\defs.js" "engine\archives.js" "engine\pe.js" "engine\authenticode.js" "engine\processSignals.js" "engine\quarantine.js" "engine\electronSafeStorage.js" "app\index.html" "app\bridge.js" "main.js" "preload.js" "test\engine.test.js" "browser-extension\manifest.json" "browser-extension\background.js" "browser-extension\rules.js" "browser-extension\icons\marsh-16.png" "browser-extension\icons\marsh-48.png" "browser-extension\icons\marsh-128.png" "tools\generate-definition-keys.js" "tools\sign-definitions.js" "tools\check-signing-key.js" "tools\check-native-service.js" "engine\nativeServiceClient.js" "native-service\CMakeLists.txt" "native-service\src\service.cpp" "native-service\install-service.bat" "native-service\install-service.ps1" "native-service\uninstall-service.bat" "native-service\test-native-service.ps1" "native-service\remove-service.ps1" "native-service\src\client.cpp" "native-service\src\service-version.rc" "native-service\src\client-version.rc" "build\installer.nsh" "assets\icon.ico" "assets\shield-mark.png" "assets\logo-mark.png") do (
+for %%F in ("engine\scanner.js" "engine\defs.js" "engine\archives.js" "engine\pe.js" "engine\authenticode.js" "engine\processSignals.js" "engine\quarantine.js" "engine\electronSafeStorage.js" "app\index.html" "app\bridge.js" "main.js" "preload.js" "test\engine.test.js" "browser-extension\manifest.json" "browser-extension\background.js" "browser-extension\rules.js" "browser-extension\icons\marsh-16.png" "browser-extension\icons\marsh-48.png" "browser-extension\icons\marsh-128.png" "tools\generate-definition-keys.js" "tools\sign-definitions.js" "tools\check-signing-key.js" "tools\check-native-service.js" "engine\nativeServiceClient.js" "native-service\CMakeLists.txt" "native-service\src\service.cpp" "native-service\install-service.bat" "native-service\install-service.ps1" "native-service\rollback-service-files.ps1" "native-service\tests\rollback-service-files.test.ps1" "native-service\uninstall-service.bat" "native-service\test-native-service.ps1" "native-service\remove-service.ps1" "native-service\src\client.cpp" "native-service\src\service-version.rc" "native-service\src\client-version.rc" "build\installer.nsh" "assets\icon.ico" "assets\shield-mark.png" "assets\logo-mark.png") do (
   if not exist %%F (
     echo ERROR: Required source file is missing: %%~F
     echo Check Windows Security Protection History before restoring anything.
