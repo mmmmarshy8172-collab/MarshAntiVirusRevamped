@@ -190,7 +190,7 @@ async function shield(id, on) {
       runUsbScan().catch(error => evt('warn', 'USB scan failed', `${drive}: ${error.message}`, true));
     });
   } else if (id === 'web') {
-    await T.webSet(on, path.join(ud, 'blocklist.txt'), T.HOSTS, defs.blockedDomains());
+    throw new Error('Browser and scam protection is managed by the Marsh Web Protection browser extension. No desktop hosts-file blocking is performed.');
   } else if (id !== 'heur') {
     throw new Error('Unknown shield');
   }
@@ -668,11 +668,7 @@ H('defs:signed', async () => {
   if (!url) throw new Error('Set a signed definition bundle HTTPS URL first.');
 
   const result = await defs.updateSignedBundle(url);
-  const count = await T.writeBlocklist(defs.blockedDomains(), path.join(ud, 'blocklist.txt'));
-
-  if (S().shields.web) {
-    await T.webSet(true, path.join(ud, 'blocklist.txt'), T.HOSTS, defs.blockedDomains());
-  }
+  const count = defs.blockedDomains().length;
 
   const now = Date.now();
 
@@ -797,11 +793,7 @@ async function updateConfiguredFeeds() {
 
   try {
     const result = await defs.updateSignedBundle(settings.signedFeedUrl);
-    const count = await T.writeBlocklist(defs.blockedDomains(), path.join(ud, 'blocklist.txt'));
-
-    if (settings.shields.web) {
-      await T.webSet(true, path.join(ud, 'blocklist.txt'), T.HOSTS, defs.blockedDomains());
-    }
+    const count = defs.blockedDomains().length;
 
     settings.lastSignedUpdate = now;
     store.get().stats.defsUpdated = now;
@@ -889,6 +881,19 @@ app.whenReady().then(async () => {
   ud = app.getPath('userData');
   store.init(ud);
 
+  // Migrate the previous optional Windows hosts-file shield to the browser extension.
+  // Only remove entries inside Marsh's own marked block; unrelated hosts entries are preserved.
+  if (store.get().settings.shields.web) {
+    try {
+      await T.webSet(false, path.join(ud, 'blocklist.txt'), T.HOSTS);
+      evt('info', 'Legacy browser blocklist removed', 'Marsh no longer edits the Windows hosts file for browser protection. Browser and scam protection is managed by the Chrome/Edge extension.');
+    } catch (error) {
+      evt('warn', 'Legacy browser blocklist needs cleanup', 'The old Marsh-marked Windows hosts entries could not be removed automatically. Other browser protection now runs only in the extension. Review the Windows hosts file if those legacy blocks remain. ' + error.message);
+    }
+    store.get().settings.shields.web = false;
+    store.save();
+  }
+
   const storageAdapters = SafeStorageAdapters.create(safeStorage);
   secretStore = SecretStore.create(store.get().settings, storageAdapters.credential);
 
@@ -925,7 +930,7 @@ app.whenReady().then(async () => {
     );
   }
 
-  for (const id of ['realtime', 'ransom', 'usb', 'web']) {
+  for (const id of ['realtime', 'ransom', 'usb']) {
     if (S().shields[id]) {
       shield(id, true).catch(e => {
         store.get().settings.shields[id] = false;
