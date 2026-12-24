@@ -9,6 +9,8 @@ const required = [
   'native-service/src/client.cpp',
   'native-service/install-service.bat',
   'native-service/install-service.ps1',
+  'native-service/rollback-service-files.ps1',
+  'native-service/tests/rollback-service-files.test.ps1',
   'native-service/uninstall-service.bat',
   'native-service/test-native-service.ps1',
   'native-service/remove-service.ps1',
@@ -42,8 +44,8 @@ for (const marker of ['GetNamedPipeServerProcessId', 'QueryServiceStatusEx', 'Qu
   if (!client.includes(marker)) { console.error('Native client is missing server authentication:', marker); process.exit(1); }
 }
 const installer = fs.readFileSync(path.join(root, 'native-service/install-service.bat'), 'utf8');
-if (!installer.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resources\\native-service') || !installer.includes('SERVICE_RUNNING') || !installer.includes('SERVICE_DELETED') || !installer.includes('MAV_CLIENT') || !installer.includes('--status') || !installer.includes('sc.exe query')) {
-  console.error('Native service installer must enforce protected Program Files source and verify the service reaches RUNNING.');
+if (!installer.includes('install-service.ps1') || !installer.includes('%ERRORLEVEL%') || !installer.includes('exit /b %RESULT%')) {
+  console.error('Native service batch installer must delegate to PowerShell and propagate its exit code.');
   process.exit(1);
 }
 const uninstall = fs.readFileSync(path.join(root, 'native-service/uninstall-service.bat'), 'utf8');
@@ -53,18 +55,28 @@ if (!uninstall.includes('EXPECTED_SOURCE=%ProgramFiles%\\MarshAntiVirus\\resourc
   process.exit(1);
 }
 const installScript = fs.readFileSync(path.join(root, 'native-service/install-service.ps1'), 'utf8');
-if (!installScript.includes('EXPECTED_SOURCE') || !installScript.includes('ProgramW6432') || !installScript.includes('NT AUTHORITY\\LocalService') || !installScript.includes('--status') || !installScript.includes("$status.version -ne '0.5.11'") || !installScript.includes("'binPath='") || !installScript.includes("'obj='") || !installScript.includes("'start='")) { console.error('Automatic service installer must verify protected Program Files binaries and an authenticated 0.5.11 service handshake.'); process.exit(1); }
+if (!installScript.includes('$EXPECTED_SOURCE') || !installScript.includes('ProgramW6432') || !installScript.includes('NT AUTHORITY\\LocalService') || !installScript.includes('--status') || !installScript.includes("$status.version -ne '0.5.11'") || !installScript.includes("'binPath='") || !installScript.includes("'obj='") || !installScript.includes("'start='")) { console.error('Automatic service installer must verify protected Program Files binaries and an authenticated 0.5.11 service handshake.'); process.exit(1); }
 if (!installScript.includes("'sdset', $serviceName, $serviceSddl") || !installScript.includes("(A;;CCLCRC;;;AU)")) { console.error('Service installer must restrict standard users to read-only SCM access.'); process.exit(1); }
+const rollbackHelper = fs.readFileSync(path.join(root, 'native-service/rollback-service-files.ps1'), 'utf8');
+const rollbackTest = fs.readFileSync(path.join(root, 'native-service/tests/rollback-service-files.test.ps1'), 'utf8');
+if (!installScript.includes('New-MarshServiceFileBackup') || !installScript.includes('Restore-MarshServiceFiles') || !installScript.includes('serviceWasPresent') || !installScript.includes('serviceWasRunning') || !installScript.includes('Rollback backup retained')) {
+  console.error('Native installer must back up existing binaries and restore them on failed installation.');
+  process.exit(1);
+}
+if (!rollbackHelper.includes('Sha256') || !rollbackHelper.toLowerCase().includes('integrity check failed') || !rollbackHelper.includes('Get-FileHash') || !rollbackHelper.includes('Invalid service filename') || !rollbackTest.toLowerCase().includes('tampered rollback backup') || !rollbackTest.toLowerCase().includes('path traversal filename')) {
+  console.error('Native rollback helper and tests must verify backup integrity and reject unsafe filenames.');
+  process.exit(1);
+}
 const nativeSmoke = fs.readFileSync(path.join(root, 'native-service/test-native-service.ps1'), 'utf8');
 if (!nativeSmoke.includes('CommonSecurityDescriptor') || !nativeSmoke.includes('forbiddenControlMask') || !nativeSmoke.includes('SERVICE_QUERY_STATUS')) { console.error('Native service smoke test must verify read-only standard-user service permissions.'); process.exit(1); }
 const nsisInclude = fs.readFileSync(path.join(root, 'build/installer.nsh'), 'utf8');
-if (!nsisInclude.includes('customInstall') || !nsisInclude.includes('install-service.ps1') || !nsisInclude.includes('ExecWait')) { console.error('NSIS setup must invoke the automatic native service installer.'); process.exit(1); }
+if (!nsisInclude.includes('customInstall') || !nsisInclude.includes('install-service.ps1') || !nsisInclude.includes('ExecWait') || !nsisInclude.includes('rollback-service-files.ps1')) { console.error('NSIS setup must invoke the automatic native service installer.'); process.exit(1); }
 if (!removeScript.includes('MarshProtectionService') || !removeScript.includes('Remove-Item') || !removeScript.toLowerCase().includes('expectedsource') || !removeScript.includes('Administrator') || !nsisInclude.includes('customUnInstall') || !nsisInclude.includes('isUpdated') || !nsisInclude.includes('remove-service.ps1')) {
   console.error('NSIS uninstall hook must preserve service on update and remove it before deleting the app.');
   process.exit(1);
 }
 const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-if (pkg.build.nsis.include !== 'build/installer.nsh' || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/remove-service.ps1') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/install-service.ps1')) {
+if (pkg.build.nsis.include !== 'build/installer.nsh' || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/remove-service.ps1') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/install-service.ps1') || !pkg.build.fileOptions.extraResources.some(item => item.from === 'native-service/rollback-service-files.ps1')) {
   console.error('The service removal script and NSIS hook must be included in the installer.');
   process.exit(1);
 }
