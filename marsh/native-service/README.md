@@ -40,6 +40,10 @@ The distributed Windows x64 installer contains the Electron application (includi
 
 Run the normal MarshAntiVirus installer and approve its Windows administrator prompt. Setup checks that every required native file is present, copies the service and client to `%ProgramFiles%\\MarshAntiVirus\\Service`, applies protected permissions, registers the service as `NT AUTHORITY\\LocalService`, configures restart recovery, starts it, and verifies it using the authenticated native client. Setup stops with an error instead of reporting a complete installation if this required service setup or health check fails.
 
+On upgrades, the installer keeps the existing Service Control Manager registration and configuration, verifies SHA-256 backups of the previous service/client executables, then replaces the files and performs the authenticated health check. If an upgrade fails, it stops the replacement, verifies and restores the previous files, and restarts the service only if it was running before the upgrade. First-time installation failures remove the incomplete service registration. If rollback cannot be completed safely, the backup directory is retained under `%ProgramFiles%\\MarshAntiVirus\\Service` for administrator recovery; do not delete it until the service state has been reviewed.
+
+Developers can run `tests\\rollback-service-files.test.ps1` with Windows PowerShell to test backup integrity, restoration, tamper rejection and path validation.
+
 For diagnostics only, an administrator can run `test-native-service.ps1` from the installed `resources\\native-service` folder. The standalone `install-service.bat` is a recovery/maintenance tool, not a normal installation step. A true desktop-app uninstall removes the service automatically; application updates preserve it.
 
 ## Developer build prerequisites
