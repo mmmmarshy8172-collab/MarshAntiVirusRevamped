@@ -4,6 +4,7 @@
   IfFileExists "$INSTDIR\resources\native-service\MarshProtectionService.exe" 0 missing_native_payload
   IfFileExists "$INSTDIR\resources\native-service\MarshProtectionClient.exe" 0 missing_native_payload
   IfFileExists "$INSTDIR\resources\native-service\install-service.ps1" 0 missing_native_payload
+  IfFileExists "$INSTDIR\resources\native-service\rollback-service-files.ps1" 0 missing_native_payload
   IfFileExists "$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" 0 missing_powershell
 
   DetailPrint "Installing and verifying Marsh native protection service..."
