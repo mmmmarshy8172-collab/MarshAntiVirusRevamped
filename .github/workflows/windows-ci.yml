@@ -113,11 +113,11 @@ jobs:
               throw "Packaged $name has stale or unexpected embedded version: file=$($version.FileVersion), product=$($version.ProductVersion)"
             }
           }
-          foreach ($required in @('install-service.ps1','install-service.bat','remove-service.ps1')) {
+          foreach ($required in @('install-service.ps1','install-service.bat','remove-service.ps1','rollback-service-files.ps1')) {
             if (-not (Test-Path (Join-Path $nativeResources $required))) { throw "The Windows installer payload is missing native service resource: $required" }
           }
           $nsis = Get-Content 'build/installer.nsh' -Raw
-          if (-not $nsis.Contains('!macro customInstall') -or -not $nsis.Contains('install-service.ps1') -or -not $nsis.Contains('ExecWait')) {
+          if (-not $nsis.Contains('!macro customInstall') -or -not $nsis.Contains('install-service.ps1') -or -not $nsis.Contains('rollback-service-files.ps1') -or -not $nsis.Contains('ExecWait')) {
             throw 'NSIS customInstall does not invoke the automatic native service installer.'
           }
 
