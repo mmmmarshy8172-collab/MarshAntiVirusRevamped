@@ -1,3 +1,4 @@
+Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $serviceName = 'MarshProtectionService'
 $programFiles = $env:ProgramW6432
@@ -160,6 +161,7 @@ catch {
     $safeToRestoreFiles = $serviceStopConfirmed
     [Console]::Error.WriteLine("Marsh native service installation failed: $installError")
 
+    if ($backupReady -or $serviceCreated) {
     $current = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
     if ($null -ne $current) {
         try {
@@ -181,6 +183,7 @@ catch {
         finally {
             $current.Close()
         }
+    }
     }
 
     if ($serviceCreated) {
