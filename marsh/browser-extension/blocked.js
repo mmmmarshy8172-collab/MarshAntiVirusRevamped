@@ -59,8 +59,21 @@ async function assess(hostname, localBlock = false) {
       redirect: 'error',
       signal: AbortSignal.timeout(15000)
     });
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(result.error || 'Assessment unavailable');
+    const responseText = await response.text();
+    let result = {};
+    try {
+      result = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      result = {};
+    }
+
+    if (response.status === 405) {
+      const allowed = response.headers.get('allow') || 'not provided';
+      throw new Error('The AI Worker rejected the assessment request with HTTP 405. Allowed methods: ' + allowed + '. The deployed marsh-update-hub Worker may be out of date; deploy the current cloudflare-update-hub Worker source.');
+    }
+    if (!response.ok || !result.ok) {
+      throw new Error(result.error || ('Assessment service returned HTTP ' + response.status + '.'));
+    }
     aiStatus.textContent = 'AI DOMAIN INSIGHT';
     aiCategory.textContent = titleFor(result.category);
     aiSummary.textContent = result.summary;
@@ -75,10 +88,14 @@ async function assess(hostname, localBlock = false) {
     note.className = 'ai-confidence';
     note.textContent = 'Confidence: ' + confidence + ' · Domain name only';
     aiIndicators.appendChild(note);
-  } catch {
+  } catch (error) {
+    console.warn('[Marsh Web Protection] AI site assessment failed:', error);
     aiStatus.textContent = 'AI UNAVAILABLE';
     aiCategory.textContent = 'Marsh protection is still active';
-    aiSummary.textContent = localBlock ? 'The optional AI explanation is unavailable. Marsh’s independent local code-review block remains in effect.' : 'The AI explanation could not be loaded. This does not change the block: the website remains blocked by Marsh’s signed protection list.';
+    const fallback = localBlock
+      ? 'The optional AI explanation is unavailable. Marsh’s independent local code-review block remains in effect.'
+      : 'The AI explanation could not be loaded. This does not change the block: the website remains blocked by Marsh’s signed protection list.';
+    aiSummary.textContent = error && error.message ? error.message : fallback;
   }
 }
 
