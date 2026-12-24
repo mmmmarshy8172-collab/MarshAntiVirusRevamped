@@ -1096,6 +1096,22 @@ const contentScriptSource = fs.readFileSync(path.join(__dirname, '../browser-ext
 ok(contentScriptSource.includes('characterData: true') && contentScriptSource.includes("record.type === 'characterData'"),
   'Browser page inspection reschedules when existing text nodes change');
 
+const browserBackgroundSource = fs.readFileSync(path.join(__dirname, '../browser-extension/background.js'), 'utf8');
+ok(contentScriptSource.includes('scanRunning') &&
+  contentScriptSource.includes('scanPending') &&
+  contentScriptSource.includes('setTimeout(runScan, 750)') &&
+  contentScriptSource.includes("dismissedSignature = signature") &&
+  contentScriptSource.includes('externalScriptCache.clear()'),
+  'Live browser inspection debounces page mutations, avoids overlapping scans, and resumes inspection after a dismissed warning');
+ok(contentScriptSource.includes("'href'") &&
+  contentScriptSource.includes("'action'") &&
+  contentScriptSource.includes("'autocomplete'") &&
+  contentScriptSource.includes("'sandbox'") &&
+  contentScriptSource.includes("message.type !== 'marsh-page-navigation'") &&
+  browserBackgroundSource.includes('chrome.webNavigation.onHistoryStateUpdated') &&
+  browserBackgroundSource.includes("type: 'marsh-page-navigation'"),
+  'Live browser inspection rechecks link/form/script/frame changes and single-page-app route transitions');
+
 const boundedPageTextSource = fs.readFileSync(path.join(__dirname, '../browser-extension/content.js'), 'utf8');
 ok(boundedPageTextSource.includes('document.createTreeWalker') &&
   boundedPageTextSource.includes('MAX_PAGE_TEXT_CHARS = 100000') &&
