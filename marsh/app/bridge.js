@@ -209,7 +209,7 @@ window.health = function () {
   $('#heroTitle').textContent = attention ? 'Protection needs attention' : 'Supplemental protection active';
   $('#heroSub').textContent = `${on}/${live.length} supplemental controls are switched on.` +
     (problems.length ? ' ' + problems.join('; ') + '. ' : ' Live watcher status is currently available. ') +
-    'Marsh uses best-effort user-mode monitoring, not complete pre-execution interception or guaranteed ransomware rollback. Keep Microsoft Defender enabled.';
+    'Marsh uses best-effort user-mode monitoring, not complete pre-execution interception or guaranteed ransomware rollback. Browser and scam protection runs separately through the Marsh Web Protection Chrome/Edge extension. Keep Microsoft Defender enabled.';
   $('#ringIc').innerHTML = '<img class="hero-emblem" src="../assets/shield-mark.png" alt="Marsh shield">'; $('#ringIc').style.color = allSwitchesOn ? 'var(--mint)' : 'var(--warn)';
   if (!tm) $('#ring').style.strokeDashoffset = live.length ? 440 * Math.min(1, (off + (realtimeIssue ? 1 : 0) + (ransomwareIssue ? 1 : 0)) / live.length) * .8 : 440;
 };
