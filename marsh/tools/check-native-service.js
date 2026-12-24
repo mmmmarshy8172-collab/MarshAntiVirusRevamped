@@ -59,7 +59,7 @@ if (!installScript.includes('$EXPECTED_SOURCE') || !installScript.includes('Prog
 if (!installScript.includes("'sdset', $serviceName, $serviceSddl") || !installScript.includes("(A;;CCLCRC;;;AU)")) { console.error('Service installer must restrict standard users to read-only SCM access.'); process.exit(1); }
 const rollbackHelper = fs.readFileSync(path.join(root, 'native-service/rollback-service-files.ps1'), 'utf8');
 const rollbackTest = fs.readFileSync(path.join(root, 'native-service/tests/rollback-service-files.test.ps1'), 'utf8');
-if (!installScript.includes('New-MarshServiceFileBackup') || !installScript.includes('Restore-MarshServiceFiles') || !installScript.includes('serviceWasPresent') || !installScript.includes('serviceWasRunning') || !installScript.includes('Rollback backup retained')) {
+if (!installScript.includes('New-MarshServiceFileBackup') || !installScript.includes('Restore-MarshServiceFiles') || !installScript.includes('serviceWasPresent') || !installScript.includes('serviceWasRunning') || !installScript.includes('Rollback backup retained') || !installScript.includes('$backupReady -or $serviceCreated')) {
   console.error('Native installer must back up existing binaries and restore them on failed installation.');
   process.exit(1);
 }
