@@ -74,6 +74,22 @@ try {
   assert.equal(assessmentBody.category, 'phishing');
   assert.equal(assessmentBody.confidence, 'medium');
   assert.equal(assessmentBody.basis, 'hostname_only');
+  assert.equal(assessment.headers.get('access-control-allow-origin'), '*');
+  assert.match(assessment.headers.get('access-control-allow-methods') || '', /POST/);
+
+  const wrongMethodAssessment = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'GET'
+  }), env);
+  assert.equal(wrongMethodAssessment.status, 405);
+  assert.match(wrongMethodAssessment.headers.get('allow') || '', /POST/);
+
+  const assessmentPreflight = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
+    method: 'OPTIONS',
+    headers: { Origin: 'chrome-extension://test', 'Access-Control-Request-Method': 'POST' }
+  }), env);
+  assert.equal(assessmentPreflight.status, 204);
+  assert.equal(assessmentPreflight.headers.get('access-control-allow-origin'), '*');
+  assert.match(assessmentPreflight.headers.get('access-control-allow-methods') || '', /POST/);
 
   const invalidAssessment = await worker.fetch(new Request('https://hub.example/ai/site-assessment', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' },
