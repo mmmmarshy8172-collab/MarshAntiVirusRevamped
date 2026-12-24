@@ -1021,6 +1021,21 @@ ok(dashboardShieldSource.includes('Local-volume file monitoring') &&
   bridgeRealtimeSource.includes('Not pre-execution protection'),
   'Protection UI reports live real-time coverage and does not describe user-mode watchers as pre-execution interception');
 
+const browserOwnershipMain = fs.readFileSync(path.join(__dirname, '../main.js'), 'utf8');
+const browserExtensionSource = fs.readFileSync(path.join(__dirname, '../browser-extension/blocked.js'), 'utf8');
+ok(dashboardShieldSource.includes('Extension-managed') &&
+  dashboardShieldSource.includes('Runs entirely through the Marsh Web Protection Chrome/Edge extension') &&
+  bridgeRealtimeSource.includes("s[4] === 'extension'") &&
+  browserOwnershipMain.includes('Legacy browser blocklist removed') &&
+  !browserOwnershipMain.includes("T.webSet(on, path.join(ud, 'blocklist.txt')") &&
+  !browserOwnershipMain.includes("T.webSet(true, path.join(ud, 'blocklist.txt')"),
+  'Browser and scam protection is managed by the extension; the desktop app only migrates old marked hosts entries');
+ok(browserExtensionSource.includes("method: 'POST'") &&
+  browserExtensionSource.includes('response.status === 405') &&
+  browserExtensionSource.includes('Allowed methods:') &&
+  browserExtensionSource.includes('console.warn'),
+  'Browser block-page AI insight uses POST and reports an outdated Worker method response clearly');
+
 
 const firewallBridgeUi = fs.readFileSync(path.join(__dirname, '../app/bridge.js'), 'utf8');
 const firewallHtmlUi = fs.readFileSync(path.join(__dirname, '../app/index.html'), 'utf8');
