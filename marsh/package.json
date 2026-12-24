@@ -93,6 +93,10 @@
         {
           "from": "native-service/install-service.ps1",
           "to": "native-service/install-service.ps1"
+        },
+        {
+          "from": "native-service/rollback-service-files.ps1",
+          "to": "native-service/rollback-service-files.ps1"
         }
       ]
     }
