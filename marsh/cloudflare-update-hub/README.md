@@ -8,6 +8,7 @@ Routes:
 - `/source/<MarshAntiVirus-*.zip>` streams a matching source ZIP from the latest release.
 - `/browser/<MarshAntiVirus-*.zip>` optionally streams a browser-extension ZIP from that release.
 - `/releases/<MarshAntiVirus-*.exe|*.blockmap|*.yml|*.yaml|*.zip>` streams an approved release asset.
+- `/ai/site-assessment` accepts a JSON `POST` containing only a validated public hostname and returns an advisory hostname-only assessment. `OPTIONS` is supported for browser preflight; other methods are rejected.
 
 ## Cloudflare configuration
 
@@ -20,7 +21,7 @@ Add one encrypted Worker secret named `GITHUB_TOKEN`. Create a GitHub fine-grain
 
 The definitions proxy uses the `DEFINITIONS_SERVICE` binding; do not configure `DEFINITIONS_ORIGIN` for this version.
 
-The Worker accepts only GET and OPTIONS. It never exposes a GitHub directory listing or an upload route. It only returns assets whose names match the Marsh release naming rules. GitHub's short-lived release-asset redirect is followed without forwarding the GitHub token to the asset host.
+The definitions, metadata, and release-asset routes accept GET and OPTIONS. The AI hostname-assessment route accepts POST and OPTIONS only. All other methods are rejected. The Worker never exposes a GitHub directory listing or an upload route. It only returns assets whose names match the Marsh release naming rules. GitHub's short-lived release-asset redirect is followed without forwarding the GitHub token to the asset host.
 
 ## Publishing
 
@@ -41,6 +42,8 @@ Before enabling this endpoint in the Cloudflare dashboard:
 3. The `AI_RATE_LIMITER` binding is defined in `wrangler.jsonc` (10 requests per 60 seconds, per IP, per Cloudflare location). Cloudflare's Workers rate-limit binding is configured through Wrangler, not the dashboard. The namespace ID `862741` must be unique in your Cloudflare account; if you already use it, replace it with another unused positive integer.
 4. Optionally add a text variable named `GROQ_MODEL` with a model ID currently enabled for your Groq account. If omitted, the Worker uses `llama-3.3-70b-versatile`.
 5. From the `marsh/cloudflare-update-hub` directory, deploy using Wrangler so the rate-limit binding is provisioned. Keep the existing `DEFINITIONS_SERVICE` binding configured for `muddy-unit-9c45` in the deployed Worker. Existing Worker secrets such as `GITHUB_TOKEN` should remain configured; confirm they are still present after deployment.
+
+The extension sends `POST` with `Content-Type: application/json` to `/ai/site-assessment`. If a browser reports HTTP 405, check the response `Allow` header: `GET, OPTIONS` indicates that an older GET-only Worker version is still deployed. Redeploy the current source from this directory with Wrangler, then retest the extension. The route in `src/index.mjs` explicitly accepts POST.
 
 The endpoint intentionally returns HTTP 503 when the API key or rate-limiting binding is missing. It returns 429 when the limit is reached. The extension keeps the original Marsh block active if Groq is unavailable. The hostname may be visible to Groq as part of the assessment request; users should be informed of this third-party processing.
 
